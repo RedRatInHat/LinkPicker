@@ -12,12 +12,13 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("LinkPicker")]
 [assembly: AssemblyDescription("Choose a browser and profile for each web link")]
 [assembly: AssemblyProduct("LinkPicker")]
 [assembly: AssemblyCompany("Red Rat in Hat")]
 [assembly: AssemblyCopyright("Copyright 2026 Red Rat in Hat")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 
 internal sealed partial class LinkPicker : Window
 {
@@ -60,9 +61,7 @@ internal sealed partial class LinkPicker : Window
 
     private static string DisplayOrigin(Uri uri)
     {
-        string host = uri.IdnHost;
-        if (uri.HostNameType == UriHostNameType.IPv6) host = "[" + host.Trim('[', ']') + "]";
-        return uri.Scheme + "://" + host + (uri.IsDefaultPort ? "" : ":" + uri.Port);
+        return uri.Scheme + "://" + Route.Authority(uri);
     }
 
     private static ImageSource AppIcon(string path)
@@ -81,8 +80,14 @@ internal sealed partial class LinkPicker : Window
     }
 
     internal LinkPicker(string link, Uri destination, List<Browser> initial = null, bool? darkMode = null)
+        : this(link, destination, initial, darkMode, initial == null ? Preferences.FilePath : null) { }
+
+    internal LinkPicker(string link, Uri destination, List<Browser> initial, bool? darkMode, string path)
     {
         url = link;
+        address = destination;
+        settingsPath = path;
+        prefs = settingsPath == null ? new Preferences() : Preferences.Load(settingsPath);
         scheme = destination == null ? null : destination.Scheme;
         if (darkMode.HasValue && !SystemParameters.HighContrast) dark = darkMode.Value;
         Title = AppTitle;
@@ -111,40 +116,14 @@ internal sealed partial class LinkPicker : Window
         var root = Frame();
         if (destination == null) { Setup(root); return; }
         root.Children.Add(Heading(T("Где открыть ссылку?", "Open link in")));
-        string origin = DisplayOrigin(destination);
-        var host = new TextBlock { Text = origin, Foreground = muted, FontFamily = new FontFamily("Consolas"),
-            FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = origin, Margin = new Thickness(0,5,0,9) };
-        root.Children.Add(host);
+        AddressBar(root);
         scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         scroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
-        scroll.MaxHeight = Math.Max(88, Math.Min(SystemParameters.WorkArea.Height - 284, 486));
+        ResizeChoices();
         scroll.Focusable = false;
         scroll.Content = rows;
         root.Children.Add(scroll);
-        var footer = new DockPanel { Margin = new Thickness(0,13,0,0), LastChildFill = false };
-        var cancel = new TextBlock { Text = T("Esc   Отмена", "Esc   Cancel"), FontSize = 12, Foreground = muted,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0,0,2,0) };
-        DockPanel.SetDock(cancel, Dock.Right);
-        footer.Children.Add(cancel);
-        var manage = new Button { Foreground = text, Cursor = Cursors.Hand, FontSize = 13, Height = 26,
-            Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, BorderThickness = new Thickness(1),
-            ToolTip = T("Добавить браузер из файла или убрать добавленный вручную", "Add a browser executable or remove a manually added browser") };
-        var manageText = new TextBlock { Text = T("+  Добавить браузер", "+  Add browser"), Foreground = text, VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(2,0,5,0) };
-        manage.Content = manageText;
-        manage.Template = ButtonTemplate(5);
-        Action refresh = delegate {
-            manage.BorderBrush = manage.IsKeyboardFocused ? accent : Brushes.Transparent;
-            manage.Background = manage.IsMouseOver || manage.IsKeyboardFocused ? hover : Brushes.Transparent;
-        };
-        manage.MouseEnter += delegate { refresh(); };
-        manage.MouseLeave += delegate { refresh(); };
-        manage.GotKeyboardFocus += delegate { refresh(); };
-        manage.LostKeyboardFocus += delegate { refresh(); };
-        manage.Click += delegate { Manage(manage); };
-        AutomationProperties.SetName(manage, T("Добавить браузер", "Add browser"));
-        footer.Children.Add(manage);
-        root.Children.Add(footer);
+        PickerFooter(root);
         Content = root;
         if (initial == null) Refresh(); else Fill(initial);
     }
@@ -216,14 +195,14 @@ internal sealed partial class LinkPicker : Window
         choices.Clear();
         rows.Children.Clear();
         browsers = list;
-        foreach (Browser b in list)
-        {
-            if (b.Profiles.Count > 1)
-                foreach (BrowserProfile p in b.Profiles) AddChoice(b, p);
-            else AddChoice(b, null);
-        }
+        destinations = prefs.Choices(list);
+        foreach (Destination item in destinations)
+            if (!item.Entry.Hidden) AddChoice(item);
         if (choices.Count == 0)
-            rows.Children.Add(new TextBlock { Text = T("Браузеры не найдены. Добавь браузер из файла .exe.", "No browsers found. Add a browser using its .exe file."), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,10,0,10) });
+            rows.Children.Add(new TextBlock { Text = list.Count == 0 ?
+                T("Браузеры не найдены. Добавьте файл .exe.", "No browsers found. Add an .exe file.") :
+                T("Все профили скрыты. Включите их в настройках.", "All profiles are hidden. Show them in Settings."),
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,10,0,10) });
     }
 
     private static ControlTemplate ButtonTemplate(double radius)
@@ -237,13 +216,16 @@ internal sealed partial class LinkPicker : Window
         return new ControlTemplate(typeof(Button)) { VisualTree = frame };
     }
 
-    private void AddChoice(Browser browser, BrowserProfile profile)
+    private void AddChoice(Destination item)
     {
+        Browser browser = item.Browser;
         string number = choices.Count < 9 ? (choices.Count + 1).ToString(CultureInfo.InvariantCulture) : null;
-        string label = browser.Name + (profile == null ? "" : " · " + profile.Name);
-        var button = new Button { Cursor = Cursors.Hand, Margin = new Thickness(0,6,0,0), Height = profile == null ? 54 : 62,
+        string label = item.Title;
+        var button = new Button { Cursor = Cursors.Hand, Margin = new Thickness(0,6,0,0), Height = item.Subtitle ? 62 : 54,
             HorizontalContentAlignment = HorizontalAlignment.Stretch, FocusVisualStyle = null, Tag = browser.FileName,
-            ToolTip = label + Environment.NewLine + browser.FileName, BorderThickness = new Thickness(1) };
+            ToolTip = label + Environment.NewLine + browser.FileName + Environment.NewLine +
+                (browser.PrivateSwitch != null ? T("Alt + клик для инкогнито", "Alt + click for private browsing") :
+                    T("Приватный режим недоступен", "Private mode unavailable")), BorderThickness = new Thickness(1) };
         AutomationProperties.SetName(button, label);
         if (number != null) AutomationProperties.SetAcceleratorKey(button, number);
         var row = new DockPanel { Margin = new Thickness(14,0,14,0), VerticalAlignment = VerticalAlignment.Center };
@@ -270,9 +252,9 @@ internal sealed partial class LinkPicker : Window
             row.Children.Add(key);
         }
         var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        labels.Children.Add(new TextBlock { Text = profile != null ? profile.Name : browser.Name,
+        labels.Children.Add(new TextBlock { Text = item.Primary,
             FontWeight = FontWeights.SemiBold, FontSize = 15, Foreground = text, TextTrimming = TextTrimming.CharacterEllipsis });
-        if (profile != null)
+        if (item.Subtitle)
             labels.Children.Add(new TextBlock { Text = browser.Name, Foreground = muted, FontSize = 12,
                 Margin = new Thickness(0,1,0,0), TextTrimming = TextTrimming.CharacterEllipsis });
         row.Children.Add(labels);
@@ -289,16 +271,17 @@ internal sealed partial class LinkPicker : Window
         button.LostKeyboardFocus += delegate { refresh(); };
         button.PreviewMouseDown += delegate { button.Background = active; };
         button.PreviewMouseUp += delegate { refresh(); };
-        button.Click += delegate { Open(browser, profile); };
+        button.Click += delegate { Open(item, (Keyboard.Modifiers & ModifierKeys.Alt) != 0); };
         choices.Add(button);
         rows.Children.Add(button);
     }
 
     private void KeyHandler(object sender, KeyEventArgs e)
     {
+        if (Shortcut(e.Key, Keyboard.Modifiers)) { e.Handled = true; return; }
         if (Keyboard.Modifiers != ModifierKeys.None) return;
         if (e.Key == Key.Escape) { e.Handled = true; Close(); return; }
-        if (choices.Count == 0) return;
+        if (choices.Count == 0 || (fullUrl != null && fullUrl.IsKeyboardFocusWithin)) return;
         int index = e.Key >= Key.NumPad1 && e.Key <= Key.NumPad9 ? e.Key - Key.NumPad1 :
             (e.Key >= Key.D1 && e.Key <= Key.D9 ? e.Key - Key.D1 : -1);
         if (index >= 0 && index < choices.Count)
@@ -316,14 +299,18 @@ internal sealed partial class LinkPicker : Window
         }
     }
 
-    private void Open(Browser browser, BrowserProfile profile)
+    internal void Open(Destination item, bool incognito)
     {
         if (launching) return;
+        if (incognito && item.Browser.PrivateSwitch == null)
+        {
+            Notice(T("Инкогнито недоступен. Ссылка не открыта.", "Private mode unavailable. Link not opened."));
+            return;
+        }
         launching = true;
         try
         {
-            browser.Open(url, profile);
-            Close();
+            item.Browser.Open(url, item.LaunchProfile(scope != null), incognito);
         }
         catch (Exception)
         {
@@ -331,7 +318,17 @@ internal sealed partial class LinkPicker : Window
             MessageBox.Show(this, T("Не удалось открыть выбранный браузер или профиль. Список будет обновлён.", "The selected browser or profile could not open. Refreshing the list."),
                 AppTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
             Refresh();
+            return;
         }
+        if (scope != null)
+        {
+            scope.Target = item.Entry.Id;
+            scope.Private = incognito;
+            var draft = prefs.Draft();
+            draft.Put(scope);
+            SaveSettings(draft, this);
+        }
+        Close();
     }
 
     [STAThread]
@@ -344,7 +341,9 @@ internal sealed partial class LinkPicker : Window
             MessageBox.Show(T("Открой ссылку HTTP или HTTPS из приложения.", "Open an HTTP or HTTPS link from an app."), AppTitle, MessageBoxButton.OK, MessageBoxImage.Information);
             return 1;
         }
-        new LinkPicker(args[0], destination).ShowDialog();
+        bool showPicker = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+        var picker = new LinkPicker(args[0], destination);
+        if (showPicker || !picker.TryAutoOpen()) picker.ShowDialog();
         return 0;
     }
 }

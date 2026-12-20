@@ -1,0 +1,230 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+internal static partial class Checks
+{
+    static void Routing(string temp)
+    {
+        var site = Route.Parse("Example.ORG", false);
+        var work = Route.Parse("https://example.org/work/", false);
+        var project = Route.Parse("example.org/work/app", false);
+        var page = Route.Parse("example.org/work/app", true);
+        var prefs = new Preferences();
+        foreach (var route in new[] { page, site, project, work })
+        {
+            route.Target = "browser|" + route.Label;
+            prefs.Put(route);
+        }
+        Check(prefs.Match(new Uri("http://EXAMPLE.org/work/app?id=5#ok")) == page, "exact path before subtree");
+        Check(prefs.Match(new Uri("https://example.org/work/app/")) == project, "exact slash");
+        Check(prefs.Match(new Uri("https://example.org/work/app/sub")) == project, "longest branch");
+        Check(prefs.Match(new Uri("http://example.org/work/tasks")) == work, "host applies to HTTP too");
+        Check(prefs.Match(new Uri("https://example.org/work")) == work, "branch root");
+        Check(prefs.Match(new Uri("https://example.org/workshop")) == site, "segment boundary");
+        Check(prefs.Match(new Uri("https://example.org/Work")) == site, "path case");
+        Check(prefs.Match(new Uri("https://example.org/work%2Fapp")) == site, "encoded separator");
+        Check(prefs.Match(new Uri("https://example.org/work/../help")) == site, "canonical dot segments");
+        Check(prefs.Match(new Uri("https://example.org:8080/work")) == null, "port isolation");
+        Check(prefs.Match(new Uri("https://sub.example.org/work")) == null, "host isolation");
+        Check(prefs.Match(new Uri("https://login@example.org/work")) == null, "credentials prompt");
+        Check(Route.Parse("example.org/p?q=1", false) == null && Route.Parse("example.org/p#f", true) == null &&
+            Route.Parse("https://login@example.org/", false) == null && Route.Parse("*.example.org", false) == null, "invalid saved patterns");
+        Check(Route.Parse("ftp://example.org", false) == null, "non-web pattern");
+        Check(Route.Parse("[::1]:8080/x", false).Host == "[::1]:8080", "IPv6");
+        Check(Route.Parse("пример.рф/путь", false).SameScope(Route.Parse("xn--e1afmkfd.xn--p1ai/путь", false)), "IDN");
+        var list = Route.Scopes(new Uri("https://example.org/work/a/b?secret#hidden")).ToList();
+        Check(list.Count == 5 && list.First().SameScope(site) && list[1].SameScope(work) &&
+            list[2].Path == "/work/a" && list.Last().Exact && list.Last().Path == "/work/a/b", "menu hierarchy");
+        Check(Route.Scopes(new Uri("https://example.org/")).Count() == 2, "homepage vs whole site");
+        var replacement = Route.Parse("example.org/work", false);
+        replacement.Target = "new";
+        prefs.Put(replacement);
+        Check(prefs.Routes.Count == 4 && prefs.Match(new Uri("https://example.org/work/1")) == replacement, "replace only same scope");
+        string file = Path.Combine(temp, "prefs.json");
+        prefs.Save(file);
+        var stale = Preferences.Load(file);
+        var edit = stale.Draft();
+        edit.Routes.RemoveAt(0);
+        edit.Save(file);
+        bool conflict = false;
+        try { stale.Save(file); } catch (InvalidOperationException) { conflict = true; }
+        Check(conflict && Preferences.Load(file).Routes.Count == 3, "concurrent edit");
+        File.WriteAllText(file, "{");
+        var broken = Preferences.Load(file);
+        Check(broken.LoadFailed && broken.Match(new Uri(link)) == null, "damaged file asks");
+        try { broken.Save(file); } catch (InvalidDataException) { }
+        Check(File.ReadAllText(file) == "{", "no destructive recovery");
+    }
+
+    static T Find<T>(Window window, string name) where T : FrameworkElement
+    {
+        T child = LogicalTreeHelper.FindLogicalNode(window, name) as T;
+        if (child == null) throw new Exception("Missing control: " + name);
+        return child;
+    }
+
+    static void Click(Window window, string name)
+    {
+        Find<Button>(window, name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
+    static void RenderDialog(Window dialog, string file)
+    {
+        var root = (FrameworkElement)dialog.Content;
+        Size size = new Size(dialog.Width, dialog.Height - 36);
+        root.Measure(size);
+        root.Arrange(new Rect(new Point(), size));
+        root.UpdateLayout();
+        var bitmap = new RenderTargetBitmap((int)size.Width,(int)size.Height,96,96,PixelFormats.Pbgra32);
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(dialog.Background, null, new Rect(new Point(), size));
+            dc.DrawRectangle(new VisualBrush(root), null, new Rect(root.Margin.Left,root.Margin.Top,root.ActualWidth,root.ActualHeight));
+        }
+        bitmap.Render(visual);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(bitmap));
+        using (var stream = File.Create(file)) png.Save(stream);
+    }
+
+    static void SettingsUi(string temp, string output, Browser chrome, Browser plain)
+    {
+        string file = Path.Combine(temp, "editor.json");
+        var available = new List<Browser> { chrome, plain };
+        var picker = new LinkPicker(link, new Uri(link), available, true, file);
+        Capture(picker,Path.Combine(temp,"picker.png"));
+        string copied = null;
+        picker.CopyText = value => copied = value;
+        Click(picker, "CopyLink");
+        Check(copied == link && !File.Exists(file), "copy button original without saving");
+        copied = null;
+        Check(picker.Shortcut(Key.C, ModifierKeys.Control) && copied == link, "Ctrl+C original");
+        Check(!picker.Shortcut(Key.C, ModifierKeys.None), "C alone");
+        picker.CopyText = delegate { throw new IOException(); };
+        Click(picker, "CopyLink");
+        Click(picker, "ShowUrl");
+        TextBox full = Find<TextBox>(picker, "FullUrl");
+        Check(full.Visibility == Visibility.Visible && full.IsReadOnly && full.Text == link, "show original URL");
+        Click(picker, "ShowUrl");
+        Check(full.Visibility == Visibility.Collapsed, "hide URL");
+        var draft = new Preferences();
+        var editor = picker.SettingsWindow(draft, available);
+        Find<TextBox>(editor,"ProfileName").Text = "Дизайн";
+        Click(editor,"MoveDown");
+        Find<CheckBox>(editor,"VisibleProfile").IsChecked = false;
+        RenderDialog(editor,Path.Combine(output,"profiles.png"));
+        Click(editor, "RulesTab");
+        var form = picker.RuleEditor(editor,null,draft,draft.Choices(available));
+        Find<TextBox>(form, "RuleAddress").Text = "example.org/work";
+        Find<ComboBox>(form,"RuleTarget").SelectedIndex = 0;
+        Find<CheckBox>(form,"Private").IsChecked = true;
+        RenderDialog(form,Path.Combine(output,"rule.png"));
+        Click(form,"Save");
+        Check(draft.Routes.Count == 1 && draft.Routes[0].Private && !draft.Routes[0].Exact, "rule editor add");
+        form = picker.RuleEditor(editor, draft.Routes[0], draft, draft.Choices(available));
+        Find<TextBox>(form,"RuleAddress").Text = "example.org/work/project";
+        Find<CheckBox>(form,"PageOnly").IsChecked = true;
+        Find<ComboBox>(form,"RuleTarget").SelectedIndex = 1;
+        Click(form,"Save");
+        Check(draft.Routes.Single().Exact && draft.Routes[0].Path == "/work/project" &&
+            draft.Routes[0].Target.EndsWith("|Profile 2"), "edit target and scope");
+        Click(editor, "RulesTab");
+        RenderDialog(editor,Path.Combine(output,"rules.png"));
+        Click(editor,"Save");
+        var stored = Preferences.Load(file);
+        var items = stored.Choices(available);
+        Check(items[0].Entry.Hidden && items[0].Profile.Id == "Default" && items[1].Name == "Дизайн", "hide, order and alias persist");
+        Check(items[1].Profile.Name != "Дизайн", "browser metadata unchanged");
+        picker.Fill(available);
+        Capture(picker, Path.Combine(temp,"saved.png"));
+        var buttons = Buttons((FrameworkElement)picker.Content).Where(x => x.Tag is string).ToList();
+        Check(buttons.Count == 3 && AutomationProperties.GetName(buttons[0]).Contains("Дизайн") &&
+            AutomationProperties.GetAcceleratorKey(buttons[0]) == "1", "visible order and new number");
+        var target = Preferences.Resolve(stored.Routes[0], items);
+        Check(target == items[2], "resolve after reorder");
+        target.Entry.Hidden = true;
+        Check(Preferences.Resolve(stored.Routes[0], items) == null, "hidden rule destination asks");
+        Check(Preferences.Resolve(stored.Routes[0], stored.Choices(new[] { plain })) == null, "missing destination asks");
+        var discard = stored.Draft();
+        editor = picker.SettingsWindow(discard,available);
+        Click(editor,"RulesTab");
+        Click(editor,"DeleteRule");
+        Check(discard.Routes.Count == 0 && stored.Routes.Count == 1, "delete isolated before save");
+        editor.Close();
+        Check(Preferences.Load(file).Routes.Count == 1,"discard edit");
+        editor = picker.SettingsWindow(stored.Draft(), available);
+        Click(editor,"RulesTab");
+        Click(editor,"DeleteRule");
+        Click(editor,"Save");
+        Check(Preferences.Load(file).Routes.Count == 0, "rule deletion persisted");
+        picker.Close();
+    }
+
+    static void Captured(string temp, Action launch, params string[] expected)
+    {
+        string record = Path.Combine(temp, "args-" + Guid.NewGuid().ToString("N"));
+        Environment.SetEnvironmentVariable("LINKPICKER_TEST_CAPTURE", record);
+        try
+        {
+            launch();
+            var timer = Stopwatch.StartNew();
+            while (!File.Exists(record) && timer.ElapsedMilliseconds < 4500) Thread.Sleep(20);
+            Check(File.Exists(record) && File.ReadAllLines(record).SequenceEqual(expected), "saved rule dispatch");
+        }
+        finally { Environment.SetEnvironmentVariable("LINKPICKER_TEST_CAPTURE", null); }
+    }
+
+    static void Features(string temp, string output, Browser chrome, Browser firefox, Browser opera, Browser plain)
+    {
+        Routing(temp);
+        string launcher = plain.FileName;
+        chrome.FileName = Path.Combine(temp, "chrome.exe");
+        File.Copy(launcher, chrome.FileName);
+        firefox.FileName = Path.Combine(temp, "firefox.exe");
+        opera.FileName = Path.Combine(temp, "opera.exe");
+        Check(chrome.Command(link, chrome.Profiles.First(), true).Arguments ==
+            "--incognito --profile-directory=\"Profile 1\" -- \"" + link + "\"", "Chrome incognito and profile");
+        Check(firefox.Command(link, firefox.Profiles.First(), true).Arguments ==
+            "--profile \"" + firefox.Profiles[0].Id + "\" --private-window \"" + link + "\"", "Firefox private and profile");
+        Check(opera.Command(link, opera.Profiles[1], true).Arguments.StartsWith("--private --side-profile-name=\"55440\""), "Opera private");
+        Check(new Browser { FileName = Path.Combine(temp,"msedge.exe") }.Command(link,null,true).Arguments == "--inprivate \""+link+"\"", "Edge private");
+        Check(new Browser { FileName = Path.Combine(temp,@"YandexBrowser\browser.exe") }.PrivateSwitch == "--incognito", "Yandex private");
+        bool blocked = false;
+        try { plain.Command(link, null, true); } catch (NotSupportedException) { blocked = true; }
+        Check(blocked, "unknown browser never downgrades private request");
+        SettingsUi(temp,output,chrome,plain);
+        string file = Path.Combine(temp,"saved-rule.json");
+        var available = new List<Browser> { chrome, plain };
+        var picker = new LinkPicker(link, new Uri(link), available, false, file);
+        var menu = picker.ScopeMenu();
+        ((MenuItem)menu.Items[4]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        var selected = new Preferences().Choices(available)[0];
+        Captured(temp, delegate { picker.Open(selected, true); }, "--incognito","--profile-directory=Profile 1","--",link);
+        Preferences saved = Preferences.Load(file);
+        Check(saved.Routes.Count == 1 && saved.Routes[0].Private && saved.Routes[0].Path == "/a%20b" &&
+            !File.ReadAllText(file).Contains("x=1") && !File.ReadAllText(file).Contains("#end"), "private scope without query or fragment");
+        string child = "https://example.org/a%20b/details?v=2#new";
+        var auto = new LinkPicker(child, new Uri(child), available, false, file);
+        Captured(temp, delegate { Check(auto.TryAutoOpen(), "matching route opens"); }, "--incognito","--profile-directory=Profile 1","--",child);
+        auto.Close();
+        var missing = Route.Parse("example.org/a%20b/details",true);
+        missing.Target = "missing|profile";
+        saved.Put(missing);
+        saved.Save(file);
+        var fallback = new LinkPicker(child, new Uri(child), available, false, file);
+        Check(!fallback.TryAutoOpen(), "unavailable exact rule blocks broader rule");
+        fallback.Close();
+    }
+}

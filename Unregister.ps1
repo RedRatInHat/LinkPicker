@@ -20,6 +20,11 @@ try {
 } finally { $registered.Dispose() }
 $user.DeleteSubKeyTree("Software\Classes\$prog", $false)
 $user.DeleteSubKeyTree($cap, $false)
+$link = Join-Path ([Environment]::GetFolderPath('Programs')) 'LinkPicker.lnk'
+if (Test-Path -LiteralPath $link -PathType Leaf) {
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+    if ($shortcut.TargetPath -eq $app -and -not $shortcut.Arguments) { Remove-Item -LiteralPath $link }
+}
 foreach ($file in @('LinkPicker.exe', 'LinkPicker.previous', 'NOTICE', 'LICENSE', 'PRIVACY.md')) {
     $path = Join-Path $install $file
     if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path }

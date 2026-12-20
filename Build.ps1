@@ -16,6 +16,7 @@ $options = @(
 $sources = @(Get-ChildItem -LiteralPath $src -Filter '*.cs' -File | Sort-Object Name | ForEach-Object FullName)
 if ($TestOutput) {
     $sources += "$PSScriptRoot\tests\Checks.cs"
+    $sources += "$PSScriptRoot\tests\Features.cs"
     if ($Artwork) { $sources += "$PSScriptRoot\tools\Artwork.cs" }
     $entry = if ($Artwork) { 'Artwork' } else { 'Checks' }
     $options += @('/target:exe', "/main:$entry", "/out:$TestOutput")
@@ -26,7 +27,7 @@ if ($TestOutput) {
 & $compiler @options @sources
 if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
 if (-not $TestOutput) {
-    foreach ($file in @('LICENSE','NOTICE','Register.ps1','Unregister.ps1','PRIVACY.md')) {
+    foreach ($file in @('LICENSE','NOTICE','Register.ps1','Unregister.ps1','PRIVACY.md','START-HERE.txt')) {
         Copy-Item -LiteralPath "$PSScriptRoot\$file" -Destination $outDir -Force
     }
     Write-Output "$outDir\LinkPicker.exe"

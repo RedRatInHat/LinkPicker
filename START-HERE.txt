@@ -1,0 +1,28 @@
+﻿LinkPicker 1.3.0    /    Windows x64    /    Red Rat in Hat
+
+1. Extract this folder. Close any open LinkPicker windows.
+2. Open PowerShell in this folder and run .\Register.ps1
+3. Open LinkPicker.exe and select Open Windows Settings.
+4. Choose LinkPicker for HTTP and HTTPS and open a link from another app.
+
+Copy with Ctrl+C. Alt + click requests a private window.
+Select a scope before choosing a profile to remember it. Hold Shift to bypass a rule.
+Open Settings from Start > LinkPicker to change rules and reorder or hide profiles.
+
+To uninstall, switch HTTP and HTTPS to another browser first. Then run .\Unregister.ps1.
+This is the unsigned GitHub edition. No administrator rights are needed.
+
+1. Распакуйте архив и закройте открытые окна LinkPicker.
+2. Откройте PowerShell в распакованной папке и выполните .\Register.ps1
+3. Запустите LinkPicker.exe и нажмите «Открыть настройки Windows».
+4. Выберите LinkPicker для HTTP и HTTPS. Откройте ссылку из другого приложения.
+
+Ctrl+C копирует ссылку. Alt + клик запрашивает приватное окно.
+Чтобы запомнить профиль, сначала выберите сайт, раздел или страницу. Shift обходит правило.
+Пуск → LinkPicker → Настройки открывает правила и список профилей.
+
+Для удаления сначала назначьте другой браузер для HTTP и HTTPS, затем запустите .\Unregister.ps1.
+Сборка с GitHub не подписана. Права администратора не нужны.
+
+https://github.com/RedRatInHat/LinkPicker
+https://redratinhat.com/ru/products/

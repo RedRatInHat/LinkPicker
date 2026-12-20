@@ -13,7 +13,7 @@ using System.Text;
 using System.Threading;
 using System.Globalization;
 
-internal static class Checks
+internal static partial class Checks
 {
     const string link = "https://example.org/a%20b?x=1&z=2#end";
     static int checks;
@@ -81,8 +81,8 @@ internal static class Checks
         {
             var picker = new LinkPicker(link, new Uri(link), new List<Browser> { browser });
             Capture(picker, Path.Combine(temp, "test.png"));
-            var buttons = Buttons((FrameworkElement)picker.Content).ToList();
-            Check(buttons.Count == Math.Max(browser.Profiles.Count, 1) + 1, "row count");
+            var buttons = Buttons((FrameworkElement)picker.Content).Where(b => b.Tag is string).ToList();
+            Check(buttons.Count == Math.Max(browser.Profiles.Count, 1), "row count");
             buttons[index].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var timer = Stopwatch.StartNew();
             while (!File.Exists(record) && timer.ElapsedMilliseconds < 4500) Thread.Sleep(20);
@@ -157,19 +157,20 @@ internal static class Checks
             CheckDispatch(firefox,1,temp,"--profile",Path.Combine(ff,@"Profiles\extra"),"-url",link);
         }
 
+        Features(temp, output, chromium, firefox, opera, plain);
         var many = new LinkPicker(link, new Uri(link), new List<Browser>());
         for (int i=0;i<20;i++) plain.Profiles.Add(new BrowserProfile{Id = "Profile "+i, Name = new string('Я', 140) + i});
         many.Fill(new List<Browser> {plain});
         Capture(many,Path.Combine(output,"many.png"));
-        var manyButtons = Buttons((FrameworkElement)many.Content).ToList();
-        Check(manyButtons.Count == 21 && AutomationProperties.GetAcceleratorKey(manyButtons[8]) == "9" &&
+        var manyButtons = Buttons((FrameworkElement)many.Content).Where(b => b.Tag is string).ToList();
+        Check(manyButtons.Count == 20 && AutomationProperties.GetAcceleratorKey(manyButtons[8]) == "9" &&
               String.IsNullOrEmpty(AutomationProperties.GetAcceleratorKey(manyButtons[9])), "long list keys");
         Check(((FrameworkElement)many.Content).ActualHeight < 700, "long list scroll");
         var scroll = ((StackPanel)many.Content).Children.OfType<ScrollViewer>().Single();
         Check(scroll.ScrollableHeight > 0 && scroll.ViewportHeight > 0, "scrollable choices");
         many.Fill(new List<Browser>());
         Capture(many,Path.Combine(temp,"empty.png"));
-        Check(Buttons((FrameworkElement)many.Content).Count()==1,"add browser available when empty");
+        Check(Buttons((FrameworkElement)many.Content).Any(b => b.Name == "AddBrowser"),"add browser available when empty");
         many.Close();
     }
 
@@ -196,7 +197,7 @@ internal static class Checks
                 Thread.CurrentThread.CurrentUICulture = new CultureInfo(culture);
                 var setup = new LinkPicker(null, null);
                 Capture(setup, Path.Combine(temp, "setup.png"));
-                string name = AutomationProperties.GetName(Buttons((FrameworkElement)setup.Content).Single());
+                string name = AutomationProperties.GetName(Buttons((FrameworkElement)setup.Content).Single(b => b.Name == "WindowsSettings"));
                 Check(name == (culture == "en-US" ? "Open Windows Settings" : "Открыть настройки Windows"), "localized setup");
                 setup.Close();
             }

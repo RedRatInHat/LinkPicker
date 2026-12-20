@@ -81,7 +81,7 @@ internal static class Artwork
             bold ? FontWeights.Bold : FontWeights.Normal,FontStretches.Normal);
         var text = new FormattedText(label, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
             font,size,color,1.0);
-        if (x + text.Width > 1870) throw new Exception("Text overflow: "+label);
+        if (x + text.Width > (x < 1000 ? 1050 : 1870)) throw new Exception("Text overflow: "+label);
         dc.DrawText(text, new Point(x,y));
     }
 
@@ -108,14 +108,14 @@ internal static class Artwork
                 top = Strings.T("Одна настройка", "Set it up once");
                 bottom = Strings.T("в Windows", "in Windows");
                 description = Strings.T("Выберите LinkPicker для HTTP и HTTPS.", "Choose LinkPicker for HTTP and HTTPS.");
-                sub = Strings.T("Дальше решайте при каждом клике.", "Then pick a browser for each link.");
+                sub = Strings.T("Затем настройте свои правила.", "Then set your own rules.");
             }
             else
             {
-                top = Strings.T("Одна ссылка.", "One link.");
-                bottom = Strings.T("Ваш выбор.", "Your choice.");
-                description = Strings.T("Откройте ссылку в нужном браузере", "Pick the browser and profile you want");
-                sub = Strings.T("и профиле мышью или цифрой.", "with a click or a number key.");
+                top = Strings.T("Каждой ссылке", "Every link");
+                bottom = Strings.T("Свой браузер", "Its own browser");
+                description = Strings.T("Выберите профиль для одной ссылки", "Pick a profile for one link");
+                sub = Strings.T("или закрепите его за разделом сайта.", "or save it for a section of a site.");
             }
             double headingSize = setup ? 94 : 110;
             Label(dc,top,104,354+off,headingSize,white,true,false);
@@ -124,8 +124,8 @@ internal static class Artwork
             Label(dc,sub,110,724,39,gray,false,false);
             dc.DrawLine(new Pen(Ink("#E10F21"),5),new Point(112,935),new Point(182,935));
             Label(dc,"redratinhat.com",204,913,30,white,false,true);
-            double width = 708, height = width * app.PixelHeight / app.PixelWidth;
-            double left = 1087, topY = Math.Round((1080-height)/2 + 38);
+            double width = Math.Min(708, 820.0 * app.PixelWidth / app.PixelHeight), height = width * app.PixelHeight / app.PixelWidth;
+            double left = Math.Round(1440 - width / 2), topY = Math.Round((1080-height)/2 + 38);
             var box = new Rect(left,topY,width,height);
             for (int i=24;i>0;i--)
                 dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(7,0,0,0)),null,

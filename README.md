@@ -1,6 +1,9 @@
 # LinkPicker
 
-**Choose a browser and profile for every web link on Windows.** Open work links in a work profile and personal links in a different one, even when both use the same browser.
+**Every link**<br>
+**Its own browser**
+
+Open links from Windows apps in the browser and profile you want. Choose each time or remember a site, section or page.
 
 [Русский](README.ru.md) · [Red Rat in Hat](https://redratinhat.com/ru/products/) · [Privacy](PRIVACY.md) · [Apache 2.0](LICENSE)
 
@@ -15,14 +18,32 @@
 
 For a quick preview, run the executable with a URL as its only argument. Registration is optional for this test.
 
+## Choosing a browser and setting rules
+
+- **Full URL** reveals the original address. **Copy link** and **Ctrl+C** copy it in full without launching a browser.
+- **Alt + click** requests a private window in a supported browser. If the private command is unknown, the link stays in the picker.
+- Open **Remember choice for…**, select a level, then pick a browser or profile. This saves the opening mode too. Choose **Just once** to clear the selection. Nothing is remembered by default.
+- In **Settings → Rules**, add, edit or delete a rule, then click **Save**. Hold **Shift** when opening a link from an app to choose manually once.
+- Under **Settings → Browsers and profiles**, use arrows to change the order and number keys. Uncheck a row to hide it. Type a display name or clear the field to restore the original. Changes apply only to LinkPicker.
+- You can also reach Settings from **Start → LinkPicker** or press **Ctrl+,** in the app.
+
+| Level | Example | Destination |
+| --- | --- | --- |
+| Site | example.org | Personal profile |
+| Section | example.org/work | Work profile for this section and all its children |
+| Section | example.org/work/design | Design team's browser |
+| Page only | example.org/work/design/demo | Private window for this page |
+
+An exact page wins, followed by the most specific section and then the site. **/work** excludes **/workshop**. Paths are case-sensitive. A trailing slash matters for exact pages. HTTP and HTTPS share rules for the same host on their default ports. Subdomains and nonstandard ports are separate. Query strings and fragments are ignored for matching and passed on intact. A hidden or missing destination brings back the picker.
+
 ## How it works
 
-- Windows supplies registered web handlers. Add a portable browser via **Add browser** if it accepts a URL on the command line.
+- Windows supplies registered web handlers. Add a portable browser via **+ Browser** if it accepts a URL on the command line.
 - Multiple detected profiles get separate rows. The app reads Chromium profile indexes, Firefox profile groups and Opera GX side profiles when available. It shows the browser once if its profiles are unavailable or only one is found. Custom data directories and some packaged browsers may not expose their profiles.
 - LinkPicker shows the origin and passes the original URL to the browser you select. It exits after each choice. No account, telemetry, browser extension or background service.
 - Links handled internally by a browser, embedded web view or app can skip the Windows default handler.
 
-To remove the unpackaged version, choose another default for HTTP and HTTPS, then run **Unregister.ps1**. Manually added browser paths are preserved. For an MSIX installation, use Windows Apps settings instead.
+To remove the unpackaged version, choose another default for HTTP and HTTPS, then run **Unregister.ps1**. Manually added browser paths and settings are preserved. For an MSIX installation, use Windows Apps settings instead.
 
 ## Build and test
 

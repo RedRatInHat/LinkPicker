@@ -18,11 +18,34 @@ internal sealed class Browser
     internal bool Gecko;
     internal readonly List<BrowserProfile> Profiles = new List<BrowserProfile>();
 
-    internal ProcessStartInfo Command(string url, BrowserProfile profile)
+    internal string PrivateSwitch
+    {
+        get
+        {
+            if (Packaged != null) return null;
+            switch (Path.GetFileName(FileName).ToLowerInvariant())
+            {
+                case "msedge.exe": return "--inprivate";
+                case "chrome.exe": case "chromium.exe": case "brave.exe": case "vivaldi.exe": return "--incognito";
+                case "browser.exe":
+                    return FileName.IndexOf("Yandex", StringComparison.OrdinalIgnoreCase) >= 0 ? "--incognito" : null;
+                case "opera.exe": return "--private";
+                case "launcher.exe":
+                    return FileName.IndexOf("Opera", StringComparison.OrdinalIgnoreCase) >= 0 ? "--private" : null;
+                case "firefox.exe": case "librewolf.exe": case "zen.exe": case "waterfox.exe": case "floorp.exe":
+                    return "--private-window";
+                default: return null;
+            }
+        }
+    }
+
+    internal ProcessStartInfo Command(string url, BrowserProfile profile, bool incognito = false)
     {
         Uri parsed;
         if (!LinkPicker.TryLink(new[] { url }, out parsed)) throw new ArgumentException("URL");
-        string args = "";
+        string flag = incognito ? PrivateSwitch : "";
+        if (flag == null) throw new NotSupportedException();
+        string args = incognito ? flag + " " : "";
         if (profile != null)
         {
             if (!Profiles.Contains(profile)) throw new ArgumentException("Profile");
@@ -35,20 +58,20 @@ internal sealed class Browser
                 if (!ProfileReader.ValidFolder(profile.Id) ||
                     !Directory.Exists(Path.Combine(ProfileRoot, "_side_profiles", profile.Id)))
                     throw new DirectoryNotFoundException();
-                args = "--side-profile-name=\"" + profile.Id + "\" --with-feature:side-profiles -- ";
+                args += "--side-profile-name=\"" + profile.Id + "\" --with-feature:side-profiles -- ";
             }
             else if (Gecko)
             {
                 if (!Browsers.IsLocalPath(profile.Id) || !Directory.Exists(profile.Id))
                     throw new DirectoryNotFoundException();
-                args = "--profile \"" + profile.Id + "\" -url ";
+                args = "--profile \"" + profile.Id + "\" " + (incognito ? args : "-url ");
             }
             else
             {
                 if (!ProfileReader.ValidFolder(profile.Id) ||
                     !File.Exists(Path.Combine(ProfileRoot, profile.Id, "Preferences")))
                     throw new DirectoryNotFoundException();
-                args = "--profile-directory=\"" + profile.Id + "\" -- ";
+                args += "--profile-directory=\"" + profile.Id + "\" -- ";
             }
         }
         // Only a validated URL is supplied to a browser with unknown CLI syntax.
@@ -57,14 +80,15 @@ internal sealed class Browser
         };
     }
 
-    internal void Open(string url, BrowserProfile profile)
+    internal void Open(string url, BrowserProfile profile, bool incognito = false)
     {
+        if (incognito && PrivateSwitch == null) throw new NotSupportedException();
         if (Packaged != null)
         {
             WindowsBrowsers.Activate(Packaged, url);
             return;
         }
-        using (Process child = Process.Start(Command(url, profile))) { }
+        using (Process child = Process.Start(Command(url, profile, incognito))) { }
     }
 }
 

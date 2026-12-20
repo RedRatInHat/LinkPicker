@@ -65,6 +65,17 @@ if ($entry -and $entry.GetValue('Выбор браузера') -eq $cap) {
     $key = $user.OpenSubKey($registered, $true)
     try { $key.DeleteValue('Выбор браузера', $false) } finally { $key.Dispose() }
 }
+# Make rules reachable even when every link already has an automatic destination.
+try {
+    $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'LinkPicker.lnk'
+    if (-not (Test-Path -LiteralPath $link)) {
+        $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+        $shortcut.TargetPath = $app
+        $shortcut.WorkingDirectory = $install
+        $shortcut.Description = $description
+        $shortcut.Save()
+    }
+} catch { Write-Warning 'Start menu shortcut unavailable. Open LinkPicker.exe to edit preferences.' }
 if (-not ('LinkPickerRegistration' -as [type])) {
     Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public static class LinkPickerRegistration{[DllImport("shell32.dll")]public static extern void SHChangeNotify(int evt,uint flags,IntPtr item1,IntPtr item2);}'
 }

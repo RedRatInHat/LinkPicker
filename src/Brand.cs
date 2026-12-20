@@ -72,6 +72,12 @@ internal sealed partial class LinkPicker
             Background = dark ? Brushes.Transparent : Paint("#101318", "#101318", SystemColors.WindowBrush) };
         DockPanel.SetDock(stamp,Dock.Right);
         head.Children.Add(stamp);
+        var settings = SmallButton("Settings", T("Настройки", "Settings"), ShowSettings);
+        settings.Margin = new Thickness(0,0,12,0);
+        settings.ToolTip = T("Браузеры и правила", "Browsers and rules") + "  ·  Ctrl+,";
+        AutomationProperties.SetAcceleratorKey(settings, "Ctrl+,");
+        DockPanel.SetDock(settings, Dock.Right);
+        head.Children.Add(settings);
         var wordmark = new TextBlock { FontSize = 23, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center };
         wordmark.Inlines.Add(new System.Windows.Documents.Run("Link") { Foreground = text });
         wordmark.Inlines.Add(new System.Windows.Documents.Run("Picker") { Foreground = accent });
@@ -91,10 +97,10 @@ internal sealed partial class LinkPicker
     {
         root.Children.Add(Heading(T("Выбор браузера для ссылок", "Choose where links open")));
         root.Children.Add(new TextBlock {
-            Text = T("Выберите LinkPicker для HTTP и HTTPS в настройках Windows. При открытии ссылки из приложения появится список браузеров и профилей.",
-                     "Set LinkPicker as the default for HTTP and HTTPS in Windows Settings. When you open a link from an app, choose a browser or profile."),
+            Text = T("Выберите LinkPicker для HTTP и HTTPS в настройках Windows. Открывайте ссылки в нужном профиле и задавайте правила для сайтов и отдельных страниц.",
+                     "Set LinkPicker as the default for HTTP and HTTPS in Windows Settings. Choose a profile for each link or set rules for sites and pages."),
             FontSize = 14, Foreground = muted, LineHeight = 21, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,7,0,18) });
-        var primary = new Button { Height = 46, Cursor = Cursors.Hand, FontSize = 14, FontWeight = FontWeights.SemiBold,
+        var primary = new Button { Name = "WindowsSettings", Height = 46, Cursor = Cursors.Hand, FontSize = 14, FontWeight = FontWeights.SemiBold,
             Foreground = SystemParameters.HighContrast ? SystemColors.HighlightTextBrush : Brushes.White,
             BorderThickness = new Thickness(1), Template = ButtonTemplate(7), FocusVisualStyle = null };
         var label = T("Открыть настройки Windows", "Open Windows Settings");
