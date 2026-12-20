@@ -1,0 +1,72 @@
+﻿# Register the unpackaged executable for this Windows user. An MSIX installation
+# uses its manifest instead. Windows alone controls the default for each scheme.
+$ErrorActionPreference = 'Stop'
+$source = Join-Path $PSScriptRoot 'LinkPicker.exe'
+if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { $source = Join-Path $PSScriptRoot 'dist\portable\LinkPicker.exe' }
+if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw 'Build LinkPicker first or extract the entire release archive.' }
+$install = Join-Path $env:LOCALAPPDATA 'Programs\LinkPicker'
+$app = Join-Path $install 'LinkPicker.exe'
+$cap = 'Software\LinkPicker\Capabilities'
+$prog = 'LinkPicker.WebLink'
+$class = "Software\Classes\$prog"
+$registered = 'Software\RegisteredApplications'
+$user = [Microsoft.Win32.Registry]::CurrentUser
+$regName = 'LinkPicker'
+$entry = $user.OpenSubKey($registered)
+$command = '"' + $app + '" "%1"'
+$previous = [Microsoft.Win32.Registry]::GetValue("HKEY_CURRENT_USER\$class\shell\open\command", '', $null)
+if ($previous -and $previous -ne $command) { throw 'Another handler owns LinkPicker.WebLink.' }
+if ($entry -and $entry.GetValue($regName) -and $entry.GetValue($regName) -ne $cap) { throw 'This registration belongs to another application.' }
+if (Test-Path -LiteralPath $install) {
+    if ((Get-Item -LiteralPath $install -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected installation directory.' }
+    if ((Test-Path -LiteralPath $app) -and -not $previous) { throw 'The target executable is not a registered LinkPicker installation.' }
+}
+function Set-LinkPickerValue([string] $subkey, [string] $key, [string] $data) {
+    $item = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($subkey)
+    try { $item.SetValue($key, $data, [Microsoft.Win32.RegistryValueKind]::String) } finally { $item.Dispose() }
+}
+[IO.Directory]::CreateDirectory($install) | Out-Null
+if ($source -ne $app) {
+    $staging = Join-Path $install ("update-" + [Guid]::NewGuid().ToString('N') + '.tmp')
+    try {
+        [IO.File]::Copy($source, $staging)
+        if ((Get-FileHash -LiteralPath $source).Hash -ne (Get-FileHash -LiteralPath $staging).Hash) { throw 'File copy failed.' }
+        if (Test-Path -LiteralPath $app) {
+            if ((Get-Item -LiteralPath $app -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected executable link.' }
+            [IO.File]::Replace($staging, $app, (Join-Path $install 'LinkPicker.previous'))
+        } else { [IO.File]::Move($staging, $app) }
+    } finally { if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging } }
+}
+$folder = Split-Path -Parent $source
+foreach ($name in @('LICENSE','NOTICE','PRIVACY.md')) {
+    $path = Join-Path $folder $name
+    if ($folder -ne $install -and (Test-Path -LiteralPath $path -PathType Leaf)) {
+        Copy-Item -LiteralPath $path -Destination $install -Force
+    }
+}
+$description = if ([Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName -eq 'ru') {
+    'Выберите браузер и профиль для каждой ссылки'
+} else { 'Choose a browser and profile for each link' }
+Set-LinkPickerValue $class '' $regName
+Set-LinkPickerValue $class 'URL Protocol' ''
+Set-LinkPickerValue $class 'FriendlyTypeName' 'Web link'
+Set-LinkPickerValue "$class\DefaultIcon" '' ('"' + $app + '",0')
+Set-LinkPickerValue "$class\Application" 'ApplicationName' $regName
+Set-LinkPickerValue "$class\Application" 'ApplicationIcon' ('"' + $app + '",0')
+Set-LinkPickerValue "$class\Application" 'ApplicationDescription' $description
+Set-LinkPickerValue "$class\shell\open\command" '' $command
+Set-LinkPickerValue $cap 'ApplicationName' $regName
+Set-LinkPickerValue $cap 'ApplicationIcon' ('"' + $app + '",0')
+Set-LinkPickerValue $cap 'ApplicationDescription' $description
+Set-LinkPickerValue "$cap\URLAssociations" 'http' $prog
+Set-LinkPickerValue "$cap\URLAssociations" 'https' $prog
+Set-LinkPickerValue $registered $regName $cap
+if ($entry -and $entry.GetValue('Выбор браузера') -eq $cap) {
+    $key = $user.OpenSubKey($registered, $true)
+    try { $key.DeleteValue('Выбор браузера', $false) } finally { $key.Dispose() }
+}
+if (-not ('LinkPickerRegistration' -as [type])) {
+    Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public static class LinkPickerRegistration{[DllImport("shell32.dll")]public static extern void SHChangeNotify(int evt,uint flags,IntPtr item1,IntPtr item2);}'
+}
+[LinkPickerRegistration]::SHChangeNotify(0x08000000,0,[IntPtr]::Zero,[IntPtr]::Zero)
+Write-Output "Registered $app. Select LinkPicker for HTTP and HTTPS in Windows Settings."
