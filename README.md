@@ -11,11 +11,11 @@ Open links from Windows apps in the browser and profile you want. Choose each ti
 
 ## Get started
 
-**[Download for Windows x64](https://github.com/RedRatInHat/LinkPicker/releases/latest)** · [Portable setup](#portable) · [13 languages](#languages)
+**[Download for Windows x64](https://github.com/RedRatInHat/LinkPicker/releases/latest)** · [Portable setup](#portable) · [Agent connections](#agent-connections) · [13 languages](#languages)
 
 1. Download the **windows-x64** ZIP from [GitHub Releases](https://github.com/RedRatInHat/LinkPicker/releases) or build it below. Extract the entire archive. The GitHub build is unsigned.
 2. Run **Register.ps1** from the extracted directory in PowerShell. This installs the chooser for your Windows user only. Close any open chooser windows before updating.
-3. Open **LinkPicker** from Start. The first launch registers [supported agents](#agent-connections) with an **Undo** option. If either HTTP or HTTPS still needs a default, LinkPicker opens its Windows settings page once. Confirm LinkPicker for the remaining link types there. You can return through **General → Open Windows Settings**. If both are already set, Start goes straight to LinkPicker settings.
+3. Open **LinkPicker** from Start. The first launch registers [supported agents](#agent-connections). Choose **Undo** to disconnect them. If Windows Settings opens, select LinkPicker for **HTTP** and **HTTPS**.
 4. Click a link in an email or chat app that uses Windows defaults. Pick a row or press **1–9**. Use **↑ / ↓**, **Home**, **End** and **Enter** for longer lists. **Esc** cancels.
 
 For a quick preview, run the executable with a URL as its only argument. Registration is optional for this test.
@@ -29,7 +29,8 @@ For a quick preview, run the executable with a URL as its only argument. Registr
 - In **Settings → Rules**, add, edit or delete a rule, then click **Save**. Hold **Shift** when opening a link from an app to choose manually once.
 - Click the magnifying glass, start typing or use **Ctrl+F**. Search matches browser names, profile names and aliases. **Enter** opens the first match. **Esc** clears and closes search. Digits are text while typing.
 - In **Settings → Profiles**, filter the list and drag rows by the dots or use the arrows. Only matching profiles move when filtered. Turn a row off to hide it. Clear its display name to restore the original.
-- Choose **Start → LinkPicker** and click the gear or press **Ctrl+,**. The RRH logo opens the publisher website using a matching rule or the first visible profile. Your original link stays in the picker.
+- **Start → LinkPicker** opens settings directly. In the picker, use the gear or **Ctrl+,**. Hover over a control for help.
+- Click the RRH logo to open the publisher website using a matching rule or the first visible profile. Your original link stays in the picker.
 
 | Level | Example | Destination |
 | --- | --- | --- |
