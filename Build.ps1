@@ -17,6 +17,7 @@ $sources = @(Get-ChildItem -LiteralPath $src -Filter '*.cs' -File | Sort-Object 
 if ($TestOutput) {
     $sources += "$PSScriptRoot\tests\Checks.cs"
     $sources += "$PSScriptRoot\tests\Features.cs"
+    $sources += "$PSScriptRoot\tests\Workflow.cs"
     if ($Artwork) { $sources += "$PSScriptRoot\tools\Artwork.cs" }
     $entry = if ($Artwork) { 'Artwork' } else { 'Checks' }
     $options += @('/target:exe', "/main:$entry", "/out:$TestOutput")

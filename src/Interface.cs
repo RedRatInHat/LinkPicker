@@ -27,6 +27,12 @@ internal sealed partial class LinkPicker
     private const string SectionIcon = "M2,7 Q2,5 4,5 H10 L13,8 H20 Q22,8 22,10 V18 Q22,20 20,20 H4 Q2,20 2,18 Z";
     private const string PageIcon = "M5,3 H14 L19,8 V21 H5 Z M14,3 V8 H19 M9,12 H15 M9,16 H14";
     private const string OnceIcon = "M22,12 A10,10 0 1 1 2,12 A10,10 0 1 1 22,12 M12,6 V12 L16,14";
+    private const string SearchIcon = "M17,10 A7,7 0 1 1 3,10 A7,7 0 1 1 17,10 M15,15 L21,21";
+    private const string AppIconShape = "M4,4 H20 Q22,4 22,6 V18 Q22,20 20,20 H4 Q2,20 2,18 V6 Q2,4 4,4 Z M2,9 H22 M6,6.6 H6.1 M9,6.6 H9.1";
+    private const string AskIcon = "M22,12 A10,10 0 1 1 2,12 A10,10 0 1 1 22,12 M9,9 C9,5 16,5 15,9 C15,11 12,11 12,14 M12,17 L12,17.2";
+    private const string DragIcon = "M8,5 H9 M15,5 H16 M8,12 H9 M15,12 H16 M8,19 H9 M15,19 H16";
+    private const string ImportIcon = "M12,3 V15 M7,10 L12,15 17,10 M4,15 V20 H20 V15";
+    private const string ExportIcon = "M12,15 V3 M7,8 L12,3 17,8 M4,15 V20 H20 V15";
 
     private static Viewbox Symbol(string data, Brush color, double size)
     {
@@ -155,7 +161,15 @@ internal sealed partial class LinkPicker
     {
         // Calling the system HTTP handler here could open a second copy of this chooser.
         var list = prefs.Choices(browsers ?? Browsers.Find("https"));
-        Route rule = prefs.Match(new Uri(PublisherUrl));
+        Route rule = prefs.Match(new Uri(PublisherUrl), "linkpicker");
+        if (rule != null && (rule.Ask || rule.PendingProfile != null))
+        {
+            if (sourceApp == "linkpicker" && url == PublisherUrl) return;
+            var chooser = new LinkPicker(PublisherUrl, new Uri(PublisherUrl), browsers, dark, settingsPath, "linkpicker", prefs);
+            if (owner.IsVisible) chooser.Owner = owner;
+            chooser.ShowDialog();
+            return;
+        }
         Destination item = rule == null ? list.Find(x => !x.Entry.Hidden) : Preferences.Resolve(rule, list);
         if (item != null)
         {

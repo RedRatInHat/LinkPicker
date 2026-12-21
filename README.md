@@ -11,6 +11,8 @@ Open links from Windows apps in the browser and profile you want. Choose each ti
 
 ## Get started
 
+This guide covers the current source tree. Build from source to try features before release. Version 1.2 provides basic browser and profile selection.
+
 1. Download the Windows x64 archive from [GitHub Releases](https://github.com/RedRatInHat/LinkPicker/releases) or build it below. Extract the entire archive. The GitHub build is unsigned.
 2. Run **Register.ps1** from the extracted directory in PowerShell. This installs the chooser for your Windows user only. Close any open chooser windows before updating.
 3. Run **LinkPicker.exe** without arguments and select **Open Windows Settings**. Set HTTP and HTTPS to LinkPicker. You can also find it under **Settings → Apps → Default apps**.
@@ -23,8 +25,10 @@ For a quick preview, run the executable with a URL as its only argument. Registr
 - The full address is visible immediately. Click the copy icon or press **Ctrl+C** to copy it. Number keys are shown beside the profiles. Hover over the other controls for their shortcuts.
 - **Alt + click** requests a private window in a supported browser. If the private command is unknown, the link stays in the picker.
 - Open **Remember choice for…**, select a level, then pick a browser or profile. This saves the opening mode too. Choose **Just once** to clear the selection. Nothing is remembered by default.
+- When the source is known the first group changes rules for that app only. **All apps** edits the shared rule. An existing app-specific exception at the same path still wins.
 - In **Settings → Rules**, add, edit or delete a rule, then click **Save**. Hold **Shift** when opening a link from an app to choose manually once.
-- Under **Settings → Browsers and profiles**, use arrows to change the order and number keys. Turn a row off to hide it. Type a display name or clear the field to restore the original. Changes apply only to LinkPicker.
+- Click the magnifying glass, start typing or use **Ctrl+F**. Search matches browser names, profile names and aliases. **Enter** opens the first match. **Esc** clears and closes search. Digits are text while typing.
+- In **Settings → Profiles**, filter the list and drag rows by the dots or use the arrows. Only matching profiles move when filtered. Turn a row off to hide it. Clear its display name to restore the original.
 - Choose **Start → LinkPicker** and click the gear or press **Ctrl+,**. The RRH logo opens the publisher website using a matching rule or the first visible profile. Your original link stays in the picker.
 
 | Level | Example | Destination |
@@ -35,6 +39,22 @@ For a quick preview, run the executable with a URL as its only argument. Registr
 | Page only | example.org/work/design/demo | Private window for this page |
 
 An exact page wins, followed by the most specific section and then the site. **/work** excludes **/workshop**. Paths are case-sensitive. A trailing slash matters for exact pages. HTTP and HTTPS share rules for the same host on their default ports. Subdomains and nonstandard ports are separate. Query strings and fragments are ignored for matching and passed on intact. A hidden or missing destination brings back the picker.
+
+## Exceptions and source apps
+
+In **Settings → Rules**, click **+** and switch on **Always ask** for a section to override a site-wide rule. Choose a **Source app** such as Telegram, Discord, Slack, Outlook or Teams, or type the process name. Enter a path or turn on **All links from this app**. When the path and rule type are identical, an app-specific rule wins. An app-wide rule applies after rules for specific addresses.
+
+LinkPicker estimates the source from the foreground window at startup. Background launches and focus changes can cause mistakes. If the source is unknown, only rules without an app condition apply.
+
+Click the **magnifying glass** beside the plus sign and paste a URL. Change the source to see which rule, profile and mode would be used or why the picker would appear. The check includes unsaved changes and never opens or stores the test URL.
+
+## Window and settings transfer
+
+In **Settings → General**, turn on placement near the cursor to change the default centered position.
+
+The up arrow exports the draft as JSON. The file includes rules, profile names, order, visibility, window placement and local paths. Import only trusted files. Register portable browsers separately on a new computer.
+
+The down arrow opens a file for review. Match each imported profile to a profile on this PC. Folders such as **Default** can belong to different accounts on two computers. Skipping a profile leaves its rules in manual mode until you select a local profile in **Rules**. Only matched profiles inherit names, visibility and order. Review the changes, then **Save** or **Cancel**.
 
 ## How it works
 

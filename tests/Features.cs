@@ -203,6 +203,7 @@ internal static partial class Checks
         RenderDialog(form,Path.Combine(output,"rule-disabled.png"));
         ((MenuItem)Find<Button>(form,"RuleTarget").ContextMenu.Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Click(form,"Save");
+        Check(draft.Routes[0].Private, "private mode restored after temporarily selecting incompatible browser");
         Check(draft.Routes.Single().Exact && draft.Routes[0].Path == "/work/project" &&
             draft.Routes[0].Target.EndsWith("|Profile 2"), "edit target and scope");
         Click(editor, "RulesTab");
@@ -273,6 +274,7 @@ internal static partial class Checks
         Check(blocked, "unknown browser never downgrades private request");
         ThemeTests(output,chrome);
         SettingsUi(temp,output,chrome,plain);
+        Workflow(temp,output,chrome,plain);
         string file = Path.Combine(temp,"saved-rule.json");
         var available = new List<Browser> { chrome, plain };
         var picker = new LinkPicker(link, new Uri(link), available, false, file);

@@ -1,4 +1,4 @@
-﻿LinkPicker 1.3.0    /    Windows x64    /    Red Rat in Hat
+﻿LinkPicker 1.3.1    /    Windows x64    /    Red Rat in Hat
 
 1. Extract this folder. Close any open LinkPicker windows.
 2. Open PowerShell in this folder and run .\Register.ps1
@@ -8,6 +8,9 @@
 Copy with Ctrl+C. Alt + click requests a private window.
 Select a scope before choosing a profile to remember it. Hold Shift to bypass a rule.
 Open Settings from Start > LinkPicker to change rules and reorder or hide profiles.
+Search with Ctrl+F. Drag the dots in Profiles to reorder. In Rules, use the magnifier
+to test a URL or add an Always ask exception with the plus button. The General tab
+contains settings transfer and placement near the cursor.
 
 To uninstall, switch HTTP and HTTPS to another browser first. Then run .\Unregister.ps1.
 This is the unsigned GitHub edition. No administrator rights are needed.
@@ -20,6 +23,9 @@ This is the unsigned GitHub edition. No administrator rights are needed.
 Ctrl+C копирует ссылку. Alt + клик запрашивает приватное окно.
 Чтобы запомнить профиль, сначала выберите сайт, раздел или страницу. Shift обходит правило.
 Пуск → LinkPicker → Настройки открывает правила и список профилей.
+Ctrl+F открывает поиск. Во вкладке «Профили» тяните за точки для смены порядка.
+В «Правилах» лупа проверяет ссылку, а плюс позволяет добавить исключение
+«Всегда спрашивать». Перенос настроек и окно у курсора находятся в «Общих».
 
 Для удаления сначала назначьте другой браузер для HTTP и HTTPS, затем запустите .\Unregister.ps1.
 Сборка с GitHub не подписана. Права администратора не нужны.

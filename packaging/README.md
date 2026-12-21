@@ -12,8 +12,10 @@ The script builds the desktop app, creates an unsigned local preview in **dist/m
 For a Store candidate, supply the values for this product from [Partner Center](https://learn.microsoft.com/en-us/windows/apps/publish/view-app-identity-details). Keep private account data and signing keys out of the repository.
 
 ```powershell
-.\packaging\Build-MSIX.ps1 -IdentityName $name -Publisher $publisher -PublisherDisplayName $display -DisplayName $reservedName
+.\packaging\Build-Archives.ps1 -IdentityName $name -Publisher $publisher -PublisherDisplayName $display -DisplayName $reservedName
 ```
+
+This tests the app, renders the listing artwork and builds the EXE once for both archives. It compares the EXE inside the MSIX with the portable EXE, checks the Store identity, verifies every ZIP entry and writes SHA-256 files in **dist**. Run the same script without arguments for preview archives. Rebuild both archives together after source edits. Upload only the **Store.msix** package to Partner Center.
 
 The package declares HTTP and HTTPS using uap3:Protocol and requests runFullTrust for a normal WPF desktop process. The application opens Windows Settings on request. Only the user chooses the default browser. Do not run Register.ps1 or Unregister.ps1 for the MSIX edition.
 

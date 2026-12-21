@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -18,7 +19,7 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("LinkPicker")]
 [assembly: AssemblyCompany("Red Rat in Hat")]
 [assembly: AssemblyCopyright("Copyright 2026 Red Rat in Hat")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.3.1.0")]
 
 internal sealed partial class LinkPicker : Window
 {
@@ -78,11 +79,16 @@ internal sealed partial class LinkPicker : Window
         : this(link, destination, initial, darkMode, initial == null ? Preferences.FilePath : null) { }
 
     internal LinkPicker(string link, Uri destination, List<Browser> initial, bool? darkMode, string path)
+        : this(link, destination, initial, darkMode, path, null, null) { }
+
+    internal LinkPicker(string link, Uri destination, List<Browser> initial, bool? darkMode, string path,
+        string source, Preferences loaded)
     {
         url = link;
+        sourceApp = SourceApp.Normalize(source);
         address = destination;
         settingsPath = path;
-        prefs = settingsPath == null ? new Preferences() : Preferences.Load(settingsPath);
+        prefs = loaded ?? (settingsPath == null ? new Preferences() : Preferences.Load(settingsPath));
         scheme = destination == null ? null : destination.Scheme;
         if (darkMode.HasValue && !SystemParameters.HighContrast) dark = darkMode.Value;
         Title = AppTitle;
@@ -107,7 +113,8 @@ internal sealed partial class LinkPicker : Window
         PreviewKeyDown += KeyHandler;
         var root = Frame();
         if (destination == null) { Setup(root); return; }
-        root.Children.Add(Heading(T("Где открыть ссылку?", "Open link in")));
+        if (prefs.NearCursor) PickerPlacement.Attach(this);
+        PickerHeading(root);
         AddressBar(root);
         scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         scroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
@@ -158,6 +165,7 @@ internal sealed partial class LinkPicker : Window
         try
         {
             Browsers.ChangeExtra(path, add);
+            if (add) ClearSearch();
             Refresh();
             if (add)
             {
@@ -178,14 +186,22 @@ internal sealed partial class LinkPicker : Window
 
     internal void Fill(List<Browser> list)
     {
-        choices.Clear();
-        rows.Children.Clear();
         browsers = list;
         destinations = prefs.Choices(list);
+        FilterChoices();
+    }
+
+    private void FilterChoices()
+    {
+        choices.Clear();
+        rows.Children.Clear();
+        scroll.ScrollToTop();
+        string query = pickerSearch.Text.Trim();
         foreach (Destination item in destinations)
-            if (!item.Entry.Hidden) AddChoice(item);
+            if (!item.Entry.Hidden && item.Contains(query)) AddChoice(item);
         if (choices.Count == 0)
-            rows.Children.Add(new TextBlock { Text = list.Count == 0 ?
+            rows.Children.Add(new TextBlock { Text = query.Length > 0 ?
+                T("Совпадений нет. Измените запрос.", "No results. Try another search.") : browsers.Count == 0 ?
                 T("Браузеры не найдены. Добавьте файл .exe.", "No browsers found. Add an .exe file.") :
                 T("Все профили скрыты. Включите их в настройках.", "All profiles are hidden. Show them in Settings."),
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,10,0,10) });
@@ -276,8 +292,24 @@ internal sealed partial class LinkPicker : Window
     {
         if (Shortcut(e.Key, Keyboard.Modifiers)) { e.Handled = true; return; }
         if (Keyboard.Modifiers != ModifierKeys.None) return;
+        if (e.Key == Key.Escape && SearchOpen)
+        {
+            ClearSearch();
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Escape) { e.Handled = true; Close(); return; }
         if (choices.Count == 0) return;
+        if (pickerSearch.IsKeyboardFocused)
+        {
+            if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                if (!e.IsRepeat) choices[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                return;
+            }
+            if (e.Key != Key.Down && e.Key != Key.Up) return;
+        }
         int index = e.Key >= Key.NumPad1 && e.Key <= Key.NumPad9 ? e.Key - Key.NumPad1 :
             (e.Key >= Key.D1 && e.Key <= Key.D9 ? e.Key - Key.D1 : -1);
         if (index >= 0 && index < choices.Count)
@@ -322,6 +354,7 @@ internal sealed partial class LinkPicker : Window
             scope.Target = item.Entry.Id;
             scope.Private = incognito;
             var draft = prefs.Draft();
+            draft.SetOrder(draft.Choices(browsers));
             draft.Put(scope);
             SaveSettings(draft, this);
         }
@@ -338,9 +371,16 @@ internal sealed partial class LinkPicker : Window
             MessageBox.Show(T("Открой ссылку HTTP или HTTPS из приложения.", "Open an HTTP or HTTPS link from an app."), AppTitle, MessageBoxButton.OK, MessageBoxImage.Information);
             return 1;
         }
+        string source = SourceApp.Foreground();
         bool showPicker = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
-        var picker = new LinkPicker(args[0], destination);
-        if (showPicker || !picker.TryAutoOpen()) picker.ShowDialog();
+        var saved = Preferences.Load(Preferences.FilePath);
+        Route rule = showPicker ? null : saved.Match(destination, source);
+        var available = Browsers.Find(destination.Scheme);
+        bool automatic = rule != null && !rule.Ask;
+        if (automatic && TryOpenRule(args[0], rule, saved.Choices(available))) return 0;
+        var picker = new LinkPicker(args[0], destination, available, null, Preferences.FilePath, source, saved);
+        if (automatic) picker.Unavailable(rule);
+        picker.ShowDialog();
         return 0;
     }
 }

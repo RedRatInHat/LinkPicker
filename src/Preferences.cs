@@ -15,15 +15,33 @@ internal sealed class Route
     [DataMember] internal bool Exact;
     [DataMember] internal string Target;
     [DataMember] internal bool Private;
+    [DataMember(EmitDefaultValue=false)] internal bool Ask;
+    [DataMember(EmitDefaultValue=false)] internal string Source;
+    // A profile directory (such as "Default") is not a portable identity.
+    [DataMember(EmitDefaultValue=false)] internal string PendingProfile;
 
+    internal bool AllLinks { get { return Host == ""; } }
     internal string Address { get { return Host + (Path == "/" && !Exact ? "" : Path); } }
+    // Keep an explicit HTTP :443 intact when a rule is edited without changing its address.
+    internal string EditAddress { get { return Host.EndsWith(":443", StringComparison.Ordinal) ? "http://" + Address : Address; } }
+    internal string DisplayAddress
+    {
+        get
+        {
+            if (AllLinks) return Strings.T("Все ссылки", "All links");
+            Uri uri;
+            if (!Uri.TryCreate("https://" + Address, UriKind.Absolute, out uri)) return Address;
+            return Host + (Path == "/" && !Exact ? "" : uri.GetComponents(UriComponents.Path | UriComponents.KeepDelimiter, UriFormat.SafeUnescaped));
+        }
+    }
     internal string Label
     {
         get
         {
-            if (Exact) return Strings.T("Страница  ·  ", "Page  ·  ") + Address;
+            if (AllLinks) return DisplayAddress;
+            if (Exact) return Strings.T("Страница  ·  ", "Page  ·  ") + DisplayAddress;
             if (Path == "/") return Strings.T("Весь сайт  ·  ", "Site  ·  ") + Host;
-            return Strings.T("Раздел  ·  ", "Section  ·  ") + Address;
+            return Strings.T("Раздел  ·  ", "Section  ·  ") + DisplayAddress;
         }
     }
 
@@ -51,12 +69,13 @@ internal sealed class Route
         if (!address.StartsWith("https://", StringComparison.OrdinalIgnoreCase) &&
             !address.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
         {
-            if (address.Contains("://")) return null;
+            int scheme = address.IndexOf("://", StringComparison.Ordinal);
+            if (scheme >= 0 && scheme < address.IndexOf('/')) return null;
             address = "https://" + address;
         }
         Uri uri;
         if (!LinkPicker.TryLink(new[] { address }, out uri) || uri.UserInfo.Length != 0 ||
-            uri.Query.Length != 0 || uri.Fragment.Length != 0 || address.Contains("*")) return null;
+            uri.Query.Length != 0 || uri.Fragment.Length != 0 || uri.Host.Contains("*")) return null;
         return Create(uri, uri.AbsolutePath, exact);
     }
 
@@ -75,12 +94,13 @@ internal sealed class Route
 
     internal bool SameScope(Route other)
     {
-        return Host == other.Host && Path == other.Path && Exact == other.Exact;
+        return Host == other.Host && Path == other.Path && Exact == other.Exact &&
+            String.Equals(Source, other.Source, StringComparison.OrdinalIgnoreCase);
     }
 
     internal bool Matches(string host, string path)
     {
-        return Host == host && (path == Path || (!Exact &&
+        return AllLinks || Host == host && (path == Path || (!Exact &&
             (Path == "/" || path.StartsWith(Path + "/", StringComparison.Ordinal))));
     }
 }
@@ -91,6 +111,12 @@ internal sealed class Entry
     [DataMember] internal string Id;
     [DataMember] internal string Alias;
     [DataMember] internal bool Hidden;
+    [DataMember(EmitDefaultValue=false)] internal string ProfileLabel;
+
+    internal string ImportLabel
+    {
+        get { return (String.IsNullOrEmpty(Alias) ? "" : Alias + "  ·  ") + (ProfileLabel ?? Id); }
+    }
 }
 
 // Only bind saved identifiers to currently discovered choices. Never launch paths from JSON.
@@ -104,6 +130,23 @@ internal sealed class Destination
     internal bool Subtitle { get { return Browser.Profiles.Count > 1 || Name != Original; } }
     public string Title { get { return Subtitle ? Browser.Name + " · " + Name : Browser.Name; } }
     internal string Primary { get { return Subtitle ? Name : Browser.Name; } }
+    internal string LocalLabel
+    {
+        get
+        {
+            if (Profile == null) return Browser.Name;
+            string label = Browser.Name + "  ·  " + Original;
+            return Original.EndsWith(" · " + Profile.Id, StringComparison.OrdinalIgnoreCase) || Original == Profile.Id ?
+                label : label + "  ·  " + Profile.Id;
+        }
+    }
+
+    internal bool Contains(string query)
+    {
+        string labels = Browser.Name + " " + Original + " " + Name;
+        return query.Split((char[])null, StringSplitOptions.RemoveEmptyEntries)
+            .All(word => labels.IndexOf(word, StringComparison.CurrentCultureIgnoreCase) >= 0);
+    }
 
     internal BrowserProfile LaunchProfile(bool pinned)
     {
@@ -116,6 +159,7 @@ internal sealed class Preferences
 {
     [DataMember] internal List<Entry> Entries = new List<Entry>();
     [DataMember] internal List<Route> Routes = new List<Route>();
+    [DataMember(EmitDefaultValue=false)] internal bool NearCursor;
     internal bool LoadFailed;
     private string snapshot;
     internal static string FilePath
@@ -141,21 +185,29 @@ internal sealed class Preferences
     internal void SetOrder(IEnumerable<Destination> choices)
     {
         // Preserve preferences for temporarily uninstalled browsers.
-        var order = choices.Select(x => x.Entry).ToList();
+        var order = new List<Entry>();
+        foreach (var choice in choices)
+        {
+            choice.Entry.ProfileLabel = choice.LocalLabel;
+            order.Add(choice.Entry);
+        }
         Entries = order.Concat(Entries.Except(order)).ToList();
     }
 
-    internal Route Match(Uri uri)
+    internal Route Match(Uri uri, string source = null)
     {
         if (uri.UserInfo.Length != 0) return null;
         string host = Route.Authority(uri);
-        return Routes.Where(r => r.Matches(host, uri.AbsolutePath))
-            .OrderByDescending(r => r.Path.Length).ThenByDescending(r => r.Exact).FirstOrDefault();
+        source = SourceApp.Normalize(source);
+        return Routes.Where(r => (r.Source == null || String.Equals(source, r.Source, StringComparison.OrdinalIgnoreCase)) &&
+                r.Matches(host, uri.AbsolutePath))
+            .OrderByDescending(r => r.AllLinks ? 0 : r.Path.Length).ThenByDescending(r => r.Exact)
+            .ThenByDescending(r => r.Source != null).FirstOrDefault();
     }
 
     internal static Destination Resolve(Route route, List<Destination> choices)
     {
-        if (route == null) return null;
+        if (route == null || route.Ask || route.PendingProfile != null) return null;
         return choices.Find(x => !x.Entry.Hidden && String.Equals(x.Entry.Id, route.Target, StringComparison.OrdinalIgnoreCase)
             && (!route.Private || x.Browser.PrivateSwitch != null));
     }
@@ -189,17 +241,132 @@ internal sealed class Preferences
         return copy;
     }
 
+    private static Preferences ParseSettings(string json)
+    {
+        Preferences data = Decode(json);
+        if (data == null || data.Entries == null || data.Routes == null ||
+            data.Entries.Any(e => e == null || String.IsNullOrWhiteSpace(e.Id) ||
+                (e.Alias != null && (e.Alias.Length > 100 || e.Alias.Any(Char.IsControl)))) ||
+            data.Entries.Select(e => e.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != data.Entries.Count)
+            throw new InvalidDataException();
+        var scopes = new HashSet<Tuple<string,string,bool,string>>();
+        foreach (Route rule in data.Routes)
+        {
+            if (rule == null || rule.Host == null || String.IsNullOrEmpty(rule.Path) || rule.Path[0] != '/' ||
+                (rule.Ask ? rule.Target != null || rule.Private || rule.PendingProfile != null : String.IsNullOrWhiteSpace(rule.Target)) ||
+                (rule.Source != null && SourceApp.Normalize(rule.Source) != rule.Source) ||
+                !scopes.Add(Tuple.Create(rule.Host, rule.Path, rule.Exact, rule.Source))) throw new InvalidDataException();
+            if (rule.AllLinks)
+            {
+                if (rule.Source == null || rule.Path != "/" || rule.Exact) throw new InvalidDataException();
+            }
+            else
+            {
+                Route parsed = Route.Parse(rule.EditAddress, rule.Exact);
+                if (parsed == null || parsed.Host != rule.Host || parsed.Path != rule.Path)
+                    throw new InvalidDataException();
+            }
+        }
+        return data;
+    }
+
+    // Export the draft, never the active file. Browser registrations are machine-local.
+    internal void Export(string path)
+    {
+        if (LoadFailed || String.Equals(Path.GetFullPath(path), FilePath, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException();
+        string json = Encode();
+        ParseSettings(json);
+        WriteAtomic(path, json);
+    }
+
+    internal List<Entry> Import(string path)
+    {
+        if (new FileInfo(path).Length > 8 * 1024 * 1024) throw new InvalidDataException();
+        var data = ParseSettings(File.ReadAllText(path, new UTF8Encoding(false, true)));
+        var candidates = data.Entries.ToDictionary(e => e.Id, StringComparer.OrdinalIgnoreCase);
+        foreach (var rule in data.Routes.Where(r => !r.Ask))
+        {
+            Entry entry;
+            if (!candidates.TryGetValue(rule.Target, out entry))
+            {
+                entry = new Entry { Id = rule.Target, ProfileLabel = rule.PendingProfile };
+                data.Entries.Add(entry);
+                candidates.Add(entry.Id, entry);
+            }
+            if (rule.PendingProfile == null) rule.PendingProfile = entry.ImportLabel;
+        }
+        // Keep this draft's original snapshot for the concurrent-edit check at Save.
+        Entries = new List<Entry>();
+        Routes = data.Routes;
+        NearCursor = data.NearCursor;
+        return data.Entries;
+    }
+
+    // Remap in a single pass so swaps cannot cascade. Never apply aliases or
+    // visibility to a local profile unless the user explicitly assigned it.
+    internal void BindImported(List<Entry> candidates, Dictionary<Entry, Destination> selected)
+    {
+        var mapped = new Dictionary<string,Entry>(StringComparer.OrdinalIgnoreCase);
+        var entries = new List<Entry>();
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var previous in candidates)
+        {
+            Destination local;
+            if (!selected.TryGetValue(previous, out local)) continue;
+            if (!used.Add(local.Entry.Id)) throw new InvalidDataException();
+            var entry = new Entry { Id = local.Entry.Id, ProfileLabel = local.LocalLabel,
+                Alias = previous.Alias, Hidden = previous.Hidden };
+            entries.Add(entry);
+            mapped.Add(previous.Id, entry);
+        }
+        var skipped = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rule in Routes.Where(r => r.PendingProfile != null))
+        {
+            Entry local;
+            if (!mapped.TryGetValue(rule.Target, out local))
+            {
+                // A skipped profile's old path can now identify a different, mapped
+                // destination. Keep the two separate on the next export/import.
+                string key;
+                if (!skipped.TryGetValue(rule.Target, out key))
+                    skipped.Add(rule.Target, key = "unmatched:" + Guid.NewGuid().ToString("N"));
+                rule.Target = key;
+                continue;
+            }
+            rule.Target = local.Id;
+            rule.PendingProfile = null;
+        }
+        Entries = entries;
+    }
+
+    internal void ApplyImport(Preferences reviewed)
+    {
+        Entries = reviewed.Entries;
+        Routes = reviewed.Routes;
+        NearCursor = reviewed.NearCursor;
+    }
+
+    private static void WriteAtomic(string path, string json)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(temp, json, new UTF8Encoding(false));
+            if (File.Exists(path)) File.Replace(temp, path, null);
+            else File.Move(temp, path);
+        }
+        finally { if (File.Exists(temp)) File.Delete(temp); }
+    }
+
     internal static Preferences Load(string path)
     {
         try
         {
             if (!File.Exists(path)) return new Preferences();
             string json = File.ReadAllText(path);
-            Preferences prefs = Decode(json);
-            if (prefs == null || prefs.Entries == null || prefs.Routes == null ||
-                prefs.Entries.Any(e => e == null || String.IsNullOrEmpty(e.Id)) ||
-                prefs.Routes.Any(r => r == null || String.IsNullOrEmpty(r.Host) || String.IsNullOrEmpty(r.Path) ||
-                    r.Path[0] != '/' || String.IsNullOrEmpty(r.Target))) throw new SerializationException();
+            Preferences prefs = ParseSettings(json);
             prefs.snapshot = json;
             return prefs;
         }
@@ -218,16 +385,9 @@ internal sealed class Preferences
             {
                 if ((File.Exists(path) ? File.ReadAllText(path) : null) != snapshot) throw new InvalidOperationException();
                 string json = Encode();
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                try
-                {
-                    File.WriteAllText(temp, json, new UTF8Encoding(false));
-                    if (File.Exists(path)) File.Replace(temp, path, null);
-                    else File.Move(temp, path);
-                    snapshot = json;
-                }
-                finally { if (File.Exists(temp)) File.Delete(temp); }
+                ParseSettings(json);
+                WriteAtomic(path, json);
+                snapshot = json;
             }
             finally { gate.ReleaseMutex(); }
         }

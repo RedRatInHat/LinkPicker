@@ -10,9 +10,13 @@ Private parameters can be visible on screen. The copy icon and **Ctrl+C** place 
 
 When you save a choice or edit settings, LinkPicker stores browser and profile identifiers, display names, order, visibility and rules locally in %LOCALAPPDATA%\LinkPicker\settings.json for the desktop edition. MSIX may redirect this file into the app's local storage. Rules contain the selected host, path, destination and private mode. A path can include personal information. Query strings, fragments and URL credentials are excluded from rules. Matching links open automatically. Remove rules under **Settings → Rules**.
 
+For app-specific routing, LinkPicker checks the process name of the foreground window at startup. It keeps no source history. Only source names you choose in rules are saved. An **Always ask** rule opens the picker. Test links stay in memory while the tester is open. The optional JSON export contains your settings, including local paths and source rules. Keep this file private.
+
 For questions, email [contact@redratinhat.com](mailto:contact@redratinhat.com). Please omit private links and account names when reporting issues.
 
 ## Конфиденциальность
+
+Для правил по приложению LinkPicker проверяет имя процесса активного окна при запуске. История источников не ведётся. Сохраняются только имена приложений, явно заданные в правилах. Правило «Всегда спрашивать» возвращает окно выбора. Адрес для проверки остаётся в памяти на время работы окна проверки. При экспорте файл JSON содержит настройки, включая локальные пути и правила по приложениям. Храните его в надёжном месте.
 
 LinkPicker работает на компьютере. Приложение не требует учётной записи, не отправляет телеметрию, не хранит историю переходов и не обращается к серверам издателя.
 

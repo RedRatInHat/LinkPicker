@@ -10,6 +10,7 @@ using System.Windows.Threading;
 internal sealed partial class LinkPicker
 {
     private readonly Uri address;
+    private readonly string sourceApp;
     private readonly string settingsPath;
     private Preferences prefs;
     private List<Destination> destinations;
@@ -149,6 +150,7 @@ internal sealed partial class LinkPicker
     internal bool Shortcut(Key key, ModifierKeys modifiers)
     {
         if (modifiers != ModifierKeys.Control) return false;
+        if (key == Key.F && pickerSearch != null) { BeginSearch(); return true; }
         if (key == Key.C && url != null) { CopyLink(); return true; }
         if (key == Key.OemComma) { ShowSettings(); return true; }
         return false;
@@ -157,7 +159,8 @@ internal sealed partial class LinkPicker
     private void SetScope(Route value)
     {
         scope = value;
-        string label = value == null ? T("Запомнить выбор для…", "Remember choice for…") : value.Label;
+        string label = value == null ? T("Запомнить выбор для…", "Remember choice for…") :
+            (sourceApp == null ? "" : SourceApp.Label(value.Source) + "  ·  ") + value.Label;
         scopeLabel.Text = label;
         scopeLabel.Foreground = text;
         scopeButton.Tag = value != null;
@@ -171,37 +174,62 @@ internal sealed partial class LinkPicker
     {
         var menu = DropMenu(scopeButton);
         menu.Items.Add(Option(T("Только сейчас", "Just once"), null, OnceIcon, scope == null, delegate { SetScope(null); }));
+        if (sourceApp != null) AddScopes(menu,sourceApp);
+        AddScopes(menu,null);
+        return menu;
+    }
+
+    private void AddScopes(ContextMenu menu, string source)
+    {
         foreach (Route value in Route.Scopes(address))
         {
+            value.Source = source;
             string kind = value.Exact ? T("Только эта страница", "This page only") :
                 value.Path == "/" ? T("Весь сайт", "Entire site") : T("Раздел и вложенные страницы", "Section and child pages");
+            if (sourceApp != null)
+            {
+                if (!value.Exact && value.Path != "/") kind = T("Весь раздел", "Entire section");
+                kind = SourceApp.Label(source) + "  ·  " + kind;
+            }
             string icon = value.Exact ? PageIcon : value.Path == "/" ? SiteIcon : SectionIcon;
             Route existing = prefs.Routes.Find(r => r.SameScope(value));
             Destination target = Preferences.Resolve(existing, destinations);
-            string detail = value.Address + (target == null ? "" : "   →   " + target.Title +
+            string detail = value.DisplayAddress + (existing != null && existing.Ask ? "   →   " + AskLabel :
+                existing != null && existing.PendingProfile != null ? "   →   " + PendingLabel :
+                target == null ? "" : "   →   " + target.Title +
                 (existing.Private ? T("  ·  Инкогнито", "  ·  Private") : ""));
             menu.Items.Add(Option(kind, detail, icon, scope != null && scope.SameScope(value), delegate { SetScope(value); }));
         }
-        return menu;
     }
 
     private void ChooseScope() { ScopeMenu().IsOpen = true; }
 
-    internal bool TryAutoOpen()
+    private static bool TryOpenRule(string link, Route rule, List<Destination> options)
     {
-        Route rule = prefs.Match(address);
-        if (rule == null) return false;
-        Destination item = Preferences.Resolve(rule, destinations);
+        Destination item = Preferences.Resolve(rule, options);
         if (item != null)
         {
             try
             {
-                item.Browser.Open(url, item.LaunchProfile(true), rule.Private);
+                item.Browser.Open(link, item.LaunchProfile(true), rule.Private);
                 return true;
             }
             catch (Exception) { }
         }
-        Notice(T("Профиль правила недоступен", "Rule destination unavailable"));
+        return false;
+    }
+
+    private void Unavailable(Route rule)
+    {
+        Notice(rule.PendingProfile != null ? PendingLabel : T("Профиль правила недоступен", "Rule destination unavailable"));
+    }
+
+    internal bool TryAutoOpen()
+    {
+        Route rule = prefs.Match(address, sourceApp);
+        if (rule == null || rule.Ask) return false;
+        if (TryOpenRule(url, rule, destinations)) return true;
+        Unavailable(rule);
         return false;
     }
 }
