@@ -1,9 +1,9 @@
-﻿LinkPicker 1.4.2    /    Windows x64    /    Red Rat in Hat
+﻿LinkPicker 1.4.3    /    Windows x64    /    Red Rat in Hat
 
 1. Extract this folder. Close any open LinkPicker windows.
 2. Open PowerShell in this folder and run .\Register.ps1
-3. Open LinkPicker from Start. If Windows Settings opens, confirm LinkPicker for HTTP and HTTPS.
-4. Open a link from another app. To finish setup later, use General > Open Windows Settings.
+3. In Windows Settings, click Set default for LinkPicker (HTTP, HTTPS, .html and .htm).
+4. Open a link or a local HTML file. To finish later, use LinkPicker > General > Open Windows Settings.
 
 First standalone launch connects detected MCP clients. Choose Undo or Settings > Agents to disconnect.
 Use --setup to skip automatic agent registration.
@@ -20,8 +20,8 @@ This is the unsigned GitHub edition. No administrator rights are needed.
 
 1. Распакуйте архив и закройте открытые окна LinkPicker.
 2. Откройте PowerShell в распакованной папке и выполните .\Register.ps1
-3. Откройте LinkPicker из меню «Пуск». Если появились параметры Windows, подтвердите выбор LinkPicker для HTTP и HTTPS.
-4. Откройте ссылку из другого приложения. Завершить настройку позже можно через «Общие → Открыть настройки Windows».
+3. В параметрах Windows на странице LinkPicker нажмите «По умолчанию» для HTTP, HTTPS, .html и .htm.
+4. Откройте ссылку или локальный HTML-файл. Завершить настройку позже можно через «LinkPicker → Общие → Открыть настройки Windows».
 
 При первом самостоятельном запуске подключаются найденные клиенты MCP.
 Для отключения выберите «Отменить» или «Настройки → Агенты».

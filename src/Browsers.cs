@@ -13,7 +13,7 @@ internal sealed class Browser
 {
     internal string Name, FileName;
     internal bool Added;
-    internal WindowsBrowsers.IHandler Packaged;
+    internal WindowsBrowsers.IHandler Packaged, PackagedFile;
     internal string ProfileRoot;
     internal bool Gecko;
     internal readonly List<BrowserProfile> Profiles = new List<BrowserProfile>();
@@ -42,7 +42,11 @@ internal sealed class Browser
     internal ProcessStartInfo Command(string url, BrowserProfile profile, bool incognito = false)
     {
         Uri parsed;
-        if (!LinkPicker.TryLink(new[] { url }, out parsed)) throw new ArgumentException("URL");
+        if (!LinkPicker.TryLink(new[] { url }, out parsed))
+        {
+            if (!HtmlFiles.TryPath(url, out parsed)) throw new ArgumentException("URL");
+            url = parsed.AbsoluteUri;
+        }
         string flag = incognito ? PrivateSwitch : "";
         if (flag == null) throw new NotSupportedException();
         string args = incognito ? flag + " " : "";
@@ -85,7 +89,7 @@ internal sealed class Browser
         if (incognito && PrivateSwitch == null) throw new NotSupportedException();
         if (Packaged != null)
         {
-            WindowsBrowsers.Activate(Packaged, url);
+            WindowsBrowsers.Activate(Packaged, PackagedFile, url);
             return;
         }
         using (Process child = Process.Start(Command(url, profile, incognito))) { }
@@ -114,13 +118,18 @@ internal static class WindowsBrowsers
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int SHAssocEnumHandlersForProtocolByApplication(string scheme, ref Guid iid, out IHandlers handlers);
 
-    internal static void Enumerate(string scheme, Action<string, string, IHandler> add)
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int SHAssocEnumHandlers(string extension, uint filter, out IHandlers handlers);
+
+    internal static void Enumerate(string association, Action<string, string, IHandler> add)
     {
         IHandlers handlers = null;
         try
         {
             Guid id = typeof(IHandlers).GUID;
-            if (SHAssocEnumHandlersForProtocolByApplication(scheme, ref id, out handlers) != 0 || handlers == null) return;
+            int hr = HtmlFiles.Supports(association) ? SHAssocEnumHandlers(association, 0, out handlers) :
+                SHAssocEnumHandlersForProtocolByApplication(association, ref id, out handlers);
+            if (hr != 0 || handlers == null) return;
             IHandler item;
             uint n;
             while (handlers.Next(1, out item, out n) == 0 && n == 1)
@@ -143,13 +152,21 @@ internal static class WindowsBrowsers
     }
 
     // Give the selected app the URL directly through its Windows handler.
-    internal static void Activate(IHandler item, string url)
+    internal static void Activate(IHandler item, IHandler fileHandler, string url)
     {
         Uri valid;
-        if (!LinkPicker.TryLink(new[] { url }, out valid)) throw new ArgumentException("URL");
         var data = new System.Windows.DataObject();
-        data.SetData("UniformResourceLocatorW", new MemoryStream(System.Text.Encoding.Unicode.GetBytes(url + "\0")));
-        data.SetText(url);
+        if (LinkPicker.TryLink(new[] { url }, out valid))
+        {
+            data.SetData("UniformResourceLocatorW", new MemoryStream(System.Text.Encoding.Unicode.GetBytes(url + "\0")));
+            data.SetText(url);
+        }
+        else
+        {
+            if (fileHandler == null || !HtmlFiles.TryPath(url, out valid)) throw new ArgumentException("URL");
+            item = fileHandler;
+            data.SetFileDropList(new System.Collections.Specialized.StringCollection { valid.LocalPath });
+        }
         int hr = item.Invoke((System.Runtime.InteropServices.ComTypes.IDataObject)data);
         if (hr != 0) throw new COMException("Open URL", hr);
     }
@@ -273,7 +290,12 @@ internal static class Browsers
         catch (Exception) { }
     }
 
-    internal static List<Browser> Find(string scheme)
+    internal static string Association(Uri address)
+    {
+        return address.IsFile ? Path.GetExtension(address.LocalPath).ToLowerInvariant() : address.Scheme;
+    }
+
+    internal static List<Browser> Find(string association)
     {
         var entries = new Dictionary<string, Browser>(StringComparer.OrdinalIgnoreCase);
         Action<string, string, WindowsBrowsers.IHandler> add = delegate(string candidate, string title, WindowsBrowsers.IHandler handler)
@@ -286,7 +308,17 @@ internal static class Browsers
                 browser.Name = Strings.T("Яндекс Браузер", "Yandex Browser");
             entries.Add(path, browser);
         };
-        WindowsBrowsers.Enumerate(scheme, add);
+        bool html = HtmlFiles.Supports(association);
+        WindowsBrowsers.Enumerate(html ? "https" : association, add);
+        // A file handler may also be an editor or LinkPicker itself. Only
+        // attach handlers to known packaged browsers, by exact application ID.
+        if (html)
+        {
+            WindowsBrowsers.Enumerate(association, delegate(string id, string title, WindowsBrowsers.IHandler handler) {
+                Browser browser;
+                if (handler != null && entries.TryGetValue(id, out browser)) browser.PackagedFile = handler;
+            });
+        }
         Classic(add);
         foreach (string file in Extras())
         {
@@ -296,6 +328,7 @@ internal static class Browsers
             entries[path].Added = true;
         }
         var result = new List<Browser>(entries.Values);
+        if (html) result.RemoveAll(b => b.Packaged != null && b.PackagedFile == null);
         result.Sort(delegate(Browser a, Browser b) {
             int diff = Rank(a).CompareTo(Rank(b));
             if (diff == 0) diff = StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);

@@ -33,6 +33,15 @@ try {
         if ($registered.GetValue($name) -eq $cap) { $registered.DeleteValue($name, $false) }
     }
 } finally { $registered.Dispose() }
+$htmlProg = 'LinkPicker.HTML'
+$htmlClass = "Software\Classes\$htmlProg"
+if ([Microsoft.Win32.Registry]::GetValue("HKEY_CURRENT_USER\$htmlClass\shell\open\command",'','') -eq $cmd) {
+    foreach ($ext in '.html','.htm') {
+        $key = $user.OpenSubKey("Software\Classes\$ext\OpenWithProgids", $true)
+        if ($key) { try { $key.DeleteValue($htmlProg, $false) } finally { $key.Dispose() } }
+    }
+    $user.DeleteSubKeyTree($htmlClass, $false)
+}
 $user.DeleteSubKeyTree("Software\Classes\$prog", $false)
 $user.DeleteSubKeyTree($cap, $false)
 [LinkPickerRegistration]::SHChangeNotify(0x08000000,0,[IntPtr]::Zero,[IntPtr]::Zero)

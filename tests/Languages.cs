@@ -125,13 +125,32 @@ internal static partial class Checks
         {
             using (var key=Registry.CurrentUser.CreateSubKey(sub))
             {
+                Check(!Installation.UpgradePortable(key,exe),"unregistered portable remains opt-in");
                 Installation.RegisterPortable(key,exe,true);
                 Check(Installation.RegisteredHere(key,exe),"sandboxed portable registration");
+                key.DeleteSubKeyTree(Installation.PortableCap+@"\FileAssociations");
+                key.DeleteSubKeyTree(@"Software\Classes\"+Installation.PortableHtml);
+                Check(!Installation.UpgradePortable(key,exe+"-other") && Installation.UpgradePortable(key,exe) &&
+                      !Installation.UpgradePortable(key,exe),"migrate only the matching web-only portable installation once");
+                using (var files=key.OpenSubKey(Installation.PortableCap+@"\FileAssociations"))
+                using (var handler=key.OpenSubKey(@"Software\Classes\"+Installation.PortableHtml))
+                using (var command=handler.OpenSubKey(@"shell\open\command"))
+                    Check((string)files.GetValue(".html")==Installation.PortableHtml &&
+                          (string)files.GetValue(".htm")==Installation.PortableHtml && handler.GetValue("URL Protocol")==null &&
+                          (string)command.GetValue("")=="\""+exe+"\" \"%1\"","dedicated file handler with quoted path");
+                using (var with=key.OpenSubKey(@"Software\Classes\.html\OpenWithProgids",true))
+                {
+                    Check(with.GetValue(Installation.PortableHtml)!=null,"portable Open With");
+                    with.SetValue("Other","keep");
+                }
                 bool refused=false;
                 try { Installation.RegisterPortable(key,exe+"-other",false); } catch(InvalidOperationException) {refused=true;}
                 Check(refused && Installation.RegisteredHere(key,exe),"other installation is safe");
                 Installation.RegisterPortable(key,exe,false);
                 Check(!Installation.RegisteredHere(key,exe) && key.OpenSubKey(Installation.PortableCap)==null,"sandboxed unregistration");
+                using (var with=key.OpenSubKey(@"Software\Classes\.html\OpenWithProgids"))
+                    Check(with.GetValue(Installation.PortableHtml)==null && (string)with.GetValue("Other")=="keep" &&
+                          key.OpenSubKey(@"Software\Classes\"+Installation.PortableHtml)==null,"remove only owned HTML association");
             }
         }
         finally {Registry.CurrentUser.DeleteSubKeyTree(sub,false);}

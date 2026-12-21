@@ -10,7 +10,7 @@
 
 将工作和个人链接分开。每次自行选择，或按网站、栏目、页面或来源应用保存规则。无需打开链接即可测试规则。
 
-在 Windows 设置中，将 LinkPicker 设为 HTTP 和 HTTPS 的默认应用。可以为每个链接选择配置文件，也可以按网站或页面设置规则。
+在 Windows 设置中，将 LinkPicker 设为 HTTP、HTTPS、.html 和 .htm 的默认应用。可以为每个链接选择配置文件，也可以按网站或页面设置规则。
 
 搜索配置文件、复制完整网址，或按住 Alt 键单击，在支持的浏览器中打开隐私窗口。还可以导入和导出设置。
 
@@ -42,4 +42,4 @@ Red Rat in Hat  ·  Apache 2.0
 ## Screenshot captions
 
 1. 为邮件、聊天及其他 Windows 应用中的链接选择浏览器和配置文件。
-2. 为 HTTP 和 HTTPS 选择 LinkPicker。
+2. 在 LinkPicker 页面上选择“设置默认值”。

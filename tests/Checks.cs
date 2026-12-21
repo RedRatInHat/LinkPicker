@@ -51,21 +51,43 @@ internal static partial class Checks
 
     static void DefaultsChecks(string temp,string output)
     {
-        const string app="LinkPicker.WebLink", other="Other.ProgID", package="Example_123!LinkPicker";
-        Check(LinkPicker.ResolveDefaults(app,app.ToUpperInvariant(),app)==LinkDefaults.Both &&
-            LinkPicker.ResolveDefaults(package,package,package)==LinkDefaults.Both,"desktop or MSIX owns both schemes");
-        Check(LinkPicker.ResolveDefaults(app,app,other)==LinkDefaults.Http &&
-            LinkPicker.ResolveDefaults(app,other,app)==LinkDefaults.Https,"protocols checked independently");
-        Check(LinkPicker.ResolveDefaults(app,null,app)==LinkDefaults.Unknown &&
-            LinkPicker.ResolveDefaults(null,app,app)==LinkDefaults.Unregistered,"avoid automatic redirects on missing data");
-        Check(LinkPicker.ResolveDefaults(Installation.PortableProg,app,app)==LinkDefaults.None,
+        const string app="LinkPicker.WebLink", file="LinkPicker.HTML",other="Other.ProgID", package="Example_123!LinkPicker";
+        Func<string,string> desktop=t=>t.StartsWith(".") ? file : app.ToUpperInvariant();
+        Check(LinkPicker.ResolveDefaults(app,file,desktop)==LinkDefaults.All &&
+            LinkPicker.ResolveDefaults(package,package,t=>package)==LinkDefaults.All,"desktop and MSIX handler IDs");
+        Check(LinkPicker.ResolveDefaults(app,file,t=>t=="https" ? other : desktop(t))==(LinkDefaults.Http|LinkDefaults.Files) &&
+            LinkPicker.ResolveDefaults(app,file,t=>t=="http" ? other : desktop(t))==(LinkDefaults.Https|LinkDefaults.Files),"independent protocols");
+        Check(LinkPicker.ResolveDefaults(app,file,t=>t==".htm" ? other : desktop(t))==(LinkDefaults.Web|LinkDefaults.Html) &&
+            LinkPicker.ResolveDefaults(app,file,t=>t==".html" ? other : desktop(t))==(LinkDefaults.Web|LinkDefaults.Htm),"independent file types");
+        Check(!LinkPicker.NeedsDefaults(LinkPicker.ResolveDefaults(app,file,t=>t==".htm" ? null : desktop(t))) &&
+            LinkPicker.ResolveDefaults(null,file,desktop)==LinkDefaults.Unregistered,"avoid automatic redirects on missing data");
+        Check(LinkPicker.ResolveDefaults(Installation.PortableProg,Installation.PortableHtml,desktop)==LinkDefaults.None,
             "desktop default does not count as portable");
+        Check(LinkPicker.MissingTypes(LinkDefaults.Web)==".html, .htm" &&
+              LinkPicker.MissingTypes(LinkDefaults.Web|LinkDefaults.Htm)==".html","web-only and mixed upgrades");
+        for (int mask=0;mask<16;mask++)
+        {
+            var expected=(LinkDefaults)mask;
+            var handlers=new Dictionary<string,string> {
+                {"http",(expected & LinkDefaults.Http)!=0 ? app : other},
+                {"https",(expected & LinkDefaults.Https)!=0 ? app : other},
+                {".html",(expected & LinkDefaults.Html)!=0 ? file : other},
+                {".htm",(expected & LinkDefaults.Htm)!=0 ? file : other}
+            };
+            Check(LinkPicker.ResolveDefaults(app,file,t=>handlers[t])==expected,"all combinations of Windows associations "+mask);
+        }
         var clients=new List<AgentClient>();
         var apps=new List<Browser>{new Browser{Name="Demo",FileName=Path.Combine(temp,"demo.exe")}};
-        foreach (var state in new[] { LinkDefaults.None, LinkDefaults.Http, LinkDefaults.Https, LinkDefaults.Both,
+        foreach (var state in new[] { LinkDefaults.None, LinkDefaults.Http, LinkDefaults.Https, LinkDefaults.Web,
+                                      LinkDefaults.Web|LinkDefaults.Htm, LinkDefaults.Files, LinkDefaults.All,
                                       LinkDefaults.Unknown, LinkDefaults.Unregistered })
         {
             var links=new AgentLinks(Path.Combine(temp,"default-"+state),Installation.Exe,clients);
+            var packageSettings=new Dictionary<string,object>();
+            bool prompt=state!=LinkDefaults.All && state!=LinkDefaults.Unknown && state!=LinkDefaults.Unregistered;
+            int installed=0;
+            int exitCode=LinkPicker.ConfigureDefaults(state,()=>installed++);
+            Check(installed==(prompt ? 1 : 0) && (exitCode==0)==(prompt || state==LinkDefaults.All),"installer prompt "+state);
             int calls=0;
             var current=state;
             foreach (var mode in new[]{"setup","first","repeat"})
@@ -74,10 +96,11 @@ internal static partial class Checks
                 bool first;
                 var view=host.StandaloneSettings(mode!="setup",out first);
                 Check(first==(mode=="first") && (mode!="setup" || !File.Exists(links.Ledger)),"first interactive start only "+mode);
-                host.OnFirstDisplay(view,first);
-                bool prompt=state==LinkDefaults.None || state==LinkDefaults.Http || state==LinkDefaults.Https;
+                host.OnFirstDisplay(view,mode!="setup",null);
+                Check(calls==(prompt && mode=="repeat" ? 1 : 0),"no duplicate window after desktop install");
+                host.OnFirstDisplay(view,mode!="setup",packageSettings);
                 Check(calls==(prompt && mode!="setup" ? 1 : 0),"automatic redirect only once for missing associations "+state);
-                if (state==LinkDefaults.Both)
+                if (state==LinkDefaults.All)
                 {
                     Check(Find<TextBox>(view,"ProfileSearch")!=null &&
                         LogicalTreeHelper.FindLogicalNode(view,"WindowsSettings")==null,"already configured opens profiles directly");
@@ -85,8 +108,11 @@ internal static partial class Checks
                     Click(view,"GeneralTab");
                 }
                 var card=Find<Border>(view,"DefaultCard");
-                Check((card.Visibility==Visibility.Visible)==(prompt || state==LinkDefaults.Unknown),"appropriate retry card "+state);
+                Check((card.Visibility==Visibility.Visible)==(state!=LinkDefaults.Unregistered),"Windows associations available "+state);
                 string text=Find<TextBlock>(view,"DefaultStatus").Text;
+                if (state==LinkDefaults.All) Check(text=="HTTP, HTTPS, .html, .htm","all four defaults confirmed");
+                if (state==LinkDefaults.Web) Check(text.Contains(".html, .htm") && !text.Contains("HTTP"),"only files missing");
+                if (state==(LinkDefaults.Web|LinkDefaults.Htm)) Check(text.EndsWith(".html"),"only HTML missing");
                 if (prompt) CheckHint(view,"WindowsSettings","LinkPicker");
                 if (state==LinkDefaults.Http) Check(text.Contains("HTTPS") && !text.Replace("HTTPS","").Contains("HTTP"),"only HTTPS needed");
                 if (state==LinkDefaults.Https) Check(text.Contains("HTTP") && !text.Contains("HTTPS"),"only HTTP needed");
@@ -94,10 +120,10 @@ internal static partial class Checks
                 {
                     RenderDialog(view,Path.Combine(output,"start-partial.png"));
                     Find<CheckBox>(view,"NearCursor").IsChecked=true;
-                    current=LinkDefaults.Both;
+                    current=LinkDefaults.All;
                     Click(view,"ProfilesTab");
                     Click(view,"GeneralTab");
-                    Check(Find<Border>(view,"DefaultCard").Visibility==Visibility.Collapsed &&
+                    Check(Find<TextBlock>(view,"DefaultStatus").Text=="HTTP, HTTPS, .html, .htm" &&
                         Find<CheckBox>(view,"NearCursor").IsChecked==true,"completion clears the prompt without dropping the draft");
                     current=state;
                 }
@@ -110,7 +136,7 @@ internal static partial class Checks
     static void RemovalChecks(string temp,string output)
     {
         foreach (var state in new[] { LinkDefaults.None, LinkDefaults.Http, LinkDefaults.Https,
-                                      LinkDefaults.Both, LinkDefaults.Unknown, LinkDefaults.Unregistered })
+                                      LinkDefaults.All, LinkDefaults.Html, LinkDefaults.Htm, LinkDefaults.Unknown, LinkDefaults.Unregistered })
         {
             var links=new AgentLinks(Path.Combine(temp,"uninstall-"+state),Installation.Exe,new List<AgentClient>());
             int redirects=0, removals=0;
@@ -121,9 +147,9 @@ internal static partial class Checks
             var dialog=host.ConfirmRemoval(host);
             Check(dialog.ShowInTaskbar && dialog.WindowStartupLocation==WindowStartupLocation.CenterScreen,
                 "standalone uninstaller is visible from the taskbar");
-            Check((LogicalTreeHelper.FindLogicalNode(dialog,"DefaultRemovalNote")!=null)==((state & LinkDefaults.Both)!=0),
+            Check((LogicalTreeHelper.FindLogicalNode(dialog,"DefaultRemovalNote")!=null)==((state & LinkDefaults.All)!=0),
                 "explain browser selection only for active defaults "+state);
-            if (state==LinkDefaults.Both) RenderDialog(dialog,Path.Combine(output,"uninstall-default.png"));
+            if (state==LinkDefaults.All) RenderDialog(dialog,Path.Combine(output,"uninstall-default.png"));
             Click(dialog,"Cancel");
             Check(redirects==0 && removals==0 && File.Exists(links.Ledger),"cancel leaves agent state intact "+state);
             dialog=host.ConfirmRemoval(host);
@@ -171,7 +197,7 @@ internal static partial class Checks
 
     static void LogInstalled()
     {
-        foreach (string scheme in new[]{"https","http"})
+        foreach (string scheme in new[]{"https","http",".html",".htm"})
         {
             var timer = Stopwatch.StartNew();
             var detected = Browsers.Find(scheme);

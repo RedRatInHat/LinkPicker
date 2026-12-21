@@ -120,7 +120,7 @@ internal static class Artwork
             {
                 top = Strings.T("Одна настройка", "Set it up once");
                 bottom = Strings.T("в Windows", "in Windows");
-                description = Strings.T("Выберите LinkPicker для HTTP и HTTPS.", "Choose LinkPicker for HTTP and HTTPS.");
+                description = Strings.T("На странице LinkPicker нажмите «По умолчанию».", "Select Set default on the LinkPicker page.");
                 sub = Strings.T("Затем настройте свои правила.", "Then set your own rules.");
             }
             else

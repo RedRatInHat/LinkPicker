@@ -10,7 +10,7 @@ Escolha o navegador e o perfil para links de e-mail, chat e outros apps do Windo
 
 Separe seus links de trabalho dos pessoais. Escolha a cada vez ou salve regras por site, seção, página ou aplicativo de origem. Teste as regras sem abrir o link.
 
-Defina o LinkPicker como padrão para HTTP e HTTPS nas configurações do Windows. Escolha um perfil por link ou crie regras para sites e páginas.
+Defina o LinkPicker como padrão para HTTP, HTTPS, .html e .htm nas configurações do Windows. Escolha um perfil por link ou crie regras para sites e páginas.
 
 Busque perfis, copie a URL completa ou use Alt + clique para abrir uma janela privativa em navegadores compatíveis. Importe e exporte suas configurações.
 
@@ -42,4 +42,4 @@ Trabalho
 ## Screenshot captions
 
 1. Escolha o navegador e o perfil para links de e-mail, chat e outros apps do Windows.
-2. Escolha LinkPicker para HTTP e HTTPS.
+2. No LinkPicker, selecione “Definir padrão”.

@@ -11,6 +11,7 @@ $options = @(
     '/reference:System.Web.Extensions.dll', '/reference:System.Runtime.WindowsRuntime.dll', '/reference:System.Runtime.dll',
     '/reference:System.Runtime.InteropServices.WindowsRuntime.dll',
     "/reference:$env:WINDIR\System32\WinMetadata\Windows.ApplicationModel.winmd",
+    "/reference:$env:WINDIR\System32\WinMetadata\Windows.Storage.winmd",
     "/reference:$env:WINDIR\System32\WinMetadata\Windows.Foundation.winmd",
     "/reference:$fw\WPF\WindowsBase.dll", "/reference:$fw\WPF\PresentationCore.dll",
     "/reference:$fw\WPF\PresentationFramework.dll", "/reference:$fw\WPF\UIAutomationTypes.dll",

@@ -19,7 +19,7 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("LinkPicker")]
 [assembly: AssemblyCompany("Red Rat in Hat")]
 [assembly: AssemblyCopyright("Copyright 2026 Red Rat in Hat")]
-[assembly: AssemblyVersion("1.4.2.0")]
+[assembly: AssemblyVersion("1.4.3.0")]
 
 internal sealed partial class LinkPicker : Window
 {
@@ -28,7 +28,7 @@ internal sealed partial class LinkPicker : Window
     private readonly bool dark = !SystemParameters.HighContrast &&
         (int)Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) == 0;
     private readonly Brush text, muted, tile, hover, active, border, accent, primaryFill;
-    private readonly string url, scheme;
+    private readonly string url, association;
     private readonly StackPanel rows = new StackPanel();
     private readonly ScrollViewer scroll = new ScrollViewer();
     private readonly Dictionary<string, ImageSource> icons = new Dictionary<string, ImageSource>(StringComparer.OrdinalIgnoreCase);
@@ -64,6 +64,7 @@ internal sealed partial class LinkPicker : Window
     {
         destination = null;
         source = null;
+        if (args != null && args.Length == 1 && HtmlFiles.TryPath(args[0], out destination)) return true;
         if (args != null && args.Length == 3 && args[0] == "--source")
         {
             source = SourceApp.Normalize(args[1]);
@@ -97,13 +98,13 @@ internal sealed partial class LinkPicker : Window
     internal LinkPicker(string link, Uri destination, List<Browser> initial, bool? darkMode, string path,
         string source, Preferences loaded)
     {
-        url = link;
-        sourceApp = SourceApp.Normalize(source);
+        url = destination != null && destination.IsFile ? destination.LocalPath : link;
+        sourceApp = destination != null && destination.IsFile ? null : SourceApp.Normalize(source);
         address = destination;
         settingsPath = path;
         prefs = loaded ?? (settingsPath == null ? new Preferences() : Preferences.Load(settingsPath));
         if (prefs.Language != null) Strings.Use(prefs.Language);
-        scheme = destination == null ? null : destination.Scheme;
+        association = destination == null ? null : Browsers.Association(destination);
         if (darkMode.HasValue && !SystemParameters.HighContrast) dark = darkMode.Value;
         Title = AppTitle;
         FontFamily = new FontFamily("Segoe UI");
@@ -207,7 +208,7 @@ internal sealed partial class LinkPicker : Window
 
     private void Refresh()
     {
-        Fill(Browsers.Find(scheme));
+        Fill(Browsers.Find(association));
     }
 
     internal void Fill(List<Browser> list)
@@ -393,6 +394,12 @@ internal sealed partial class LinkPicker : Window
     public static int Main(string[] args)
     {
         if (args.Length==1 && args[0]=="--agent-status") return AgentLinks.PrintStatus();
+        if (args.Length==1 && args[0]=="--configure-defaults")
+        {
+            if (!Installation.Installed || Packaged) return 1;
+            try { return ConfigureDefaults(EffectiveDefaults(),LaunchDefaultPage); }
+            catch (Exception) { return 1; }
+        }
         AgentLinks.WatchRemoval();
         try { return Start(args); }
         finally { AgentLinks.FinishRemoval(); }
@@ -423,16 +430,16 @@ internal sealed partial class LinkPicker : Window
         string supplied;
         bool valid = TryRequest(args, out destination, out supplied);
         bool showPicker = force || (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
-        string source = valid ? SourceApp.Detect(supplied) : null;
+        string source = valid && !destination.IsFile ? SourceApp.Detect(supplied) : null;
         var saved = Preferences.Load(Preferences.FilePath);
         if (saved.Language != null) Strings.Use(saved.Language);
         if (!valid)
         {
-            MessageBox.Show(T("Открой ссылку HTTP или HTTPS из приложения.", "Open an HTTP or HTTPS link from an app."), AppTitle, MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(T("Откройте ссылку HTTP или HTTPS либо локальный файл HTML.", "Open an HTTP or HTTPS link or a local HTML file."), AppTitle, MessageBoxButton.OK, MessageBoxImage.Information);
             return 1;
         }
         Route rule = showPicker ? null : saved.Match(destination, source);
-        var available = Browsers.Find(destination.Scheme);
+        var available = Browsers.Find(Browsers.Association(destination));
         bool automatic = rule != null && !rule.Ask;
         string raw = destination.OriginalString;
         if (automatic && TryOpenRule(raw, rule, saved.Choices(available))) return 0;

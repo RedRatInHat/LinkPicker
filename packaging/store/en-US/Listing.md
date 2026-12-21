@@ -8,7 +8,7 @@ Choose a browser and profile for each link you open from email, chat and other W
 
 A meeting invite arrives in chat. Your personal account is already open in the browser. With LinkPicker, you can choose your work profile before the page loads.
 
-Set LinkPicker as your default for HTTP and HTTPS in Windows Settings. When a link has no matching rule, LinkPicker shows the site address and your browsers. Click a row or press its number. Press Esc to cancel.
+On the LinkPicker page in Windows Settings, click Set default for HTTP, HTTPS, .html and .htm. Local HTML files always open the picker. When a link has no matching rule, LinkPicker shows the site address and your browsers. Click a row or press its number. Press Esc to cancel.
 
 Supported browsers with multiple detected profiles get a row for each profile. You can also add a portable browser by selecting its local executable. Profile support depends on the browser and its data location.
 
@@ -52,4 +52,4 @@ link handler
 ## Screenshot captions
 
 1. Choose a browser or a profile for an incoming link.
-2. Set LinkPicker for HTTP and HTTPS in Windows Settings.
+2. Click Set default on the LinkPicker page in Windows Settings.

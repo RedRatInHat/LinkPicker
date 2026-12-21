@@ -34,6 +34,17 @@ foreach ($kind in 'Portable','Installed','Preserve','Foreign','DefaultHttps','De
         $cmd=$testKey.CreateSubKey($relative)
         $cmd.SetValue('', $(if ($kind -eq 'Foreign') { 'different app' } else { '"' + $exe + '" "%1"' }))
         $cmd.Dispose()
+        $htmlProg = if ($portable) { 'LinkPicker.Portable.HTML' } else { 'LinkPicker.HTML' }
+        $htmlClass = "Software\Classes\$htmlProg"
+        $htmlCommand = $testKey.CreateSubKey("$htmlClass\shell\open\command")
+        $htmlCommand.SetValue('', $(if ($kind -eq 'Preserve') { 'another app' } else { '"' + $exe + '" "%1"' }))
+        $htmlCommand.Dispose()
+        foreach ($ext in '.html','.htm') {
+            $with = $testKey.CreateSubKey("Software\Classes\$ext\OpenWithProgids")
+            $with.SetValue($htmlProg,'')
+            $with.SetValue('Other','keep')
+            $with.Dispose()
+        }
         $uninstallKey='Software\Microsoft\Windows\CurrentVersion\Uninstall\RedRatInHat.LinkPicker'
         $entry=$testKey.CreateSubKey($uninstallKey)
         $entry.SetValue('UninstallString',$(if ($portable) {'another install'} else { '"' + $exe + '" --uninstall' }))
@@ -106,6 +117,18 @@ foreach ($kind in 'Portable','Installed','Preserve','Foreign','DefaultHttps','De
         $capKey=$testKey.OpenSubKey($cap)
         if ($capKey) { $capKey.Dispose() }
         if (($null -ne $capKey) -ne $refuse) { throw "Wrong capabilities for $kind" }
+        $keepHtml = $refuse -or $kind -eq 'Preserve'
+        $htmlKey = $testKey.OpenSubKey($htmlClass)
+        if ($htmlKey) { $htmlKey.Dispose() }
+        if (($null -ne $htmlKey) -ne $keepHtml) { throw "Wrong HTML handler for $kind" }
+        foreach ($ext in '.html','.htm') {
+            $with = $testKey.OpenSubKey("Software\Classes\$ext\OpenWithProgids")
+            try {
+                if (($null -ne $with.GetValue($htmlProg)) -ne $keepHtml -or $with.GetValue('Other') -ne 'keep') {
+                    throw "Wrong Open With entry for $kind $ext"
+                }
+            } finally { $with.Dispose() }
+        }
         if ((Test-Path -LiteralPath $exe) -ne $refuse -or (Test-Path -LiteralPath "$dir\LinkPicker\$settings") -ne $refuse -or
             ($null -ne $testKey.OpenSubKey($relative)) -ne $refuse) { throw "Failed checks for $kind" }
         if ($kind -eq 'Preserve') {

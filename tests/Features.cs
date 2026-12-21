@@ -293,12 +293,62 @@ internal static partial class Checks
         finally { Environment.SetEnvironmentVariable("LINKPICKER_TEST_CAPTURE", null); }
     }
 
+    static void HtmlChecks(string temp, Browser chrome)
+    {
+        string path = Path.Combine(temp,"Отчёт #1 & 50% %20 +.html");
+        string shortPath = Path.Combine(temp,"Test.HTM");
+        string other = Path.Combine(temp,"index.html.txt");
+        foreach (string candidate in new[] {path, shortPath, other}) File.WriteAllText(candidate,"<title>test</title>");
+        Uri file, parsed;
+        string source;
+        Check(LinkPicker.TryRequest(new[] {path},out file,out source) && source==null &&
+              file.IsFile && file.LocalPath==path && file.Fragment=="" && file.AbsoluteUri.Contains("%23") &&
+              file.AbsoluteUri.Contains("%2520") && Browsers.Association(file)==".html","literal filename preserved");
+        Check(LinkPicker.TryRequest(new[] {shortPath},out parsed,out source) && Browsers.Association(parsed)==".htm","case-insensitive extension");
+        foreach (var args in new[] {
+            new[]{file.AbsoluteUri},new[]{Path.GetFileName(path)},new[]{other},new[]{path+".html"},
+            new[]{@"\\server\share\index.html"},new[]{@"\\?\"+path},new[]{path+":stream.htm"},
+            new[]{path,"--test"},new[]{"--source","demo",path},new[]{path+"\""}
+        }) Check(!LinkPicker.TryRequest(args,out parsed,out source),"invalid HTML activation");
+        Check(!LinkPicker.TryLink(new[]{path},out parsed),"paths are not web links");
+        foreach (string input in new[]{path,file.AbsoluteUri})
+        {
+            bool refused=false;
+            try { AgentTools.Address(input); } catch (ArgumentException) { refused=true; }
+            Check(refused,"MCP URL arguments remain web-only");
+        }
+        var available = new List<Browser>{chrome};
+        var prefs = new Preferences();
+        var selected = prefs.Choices(available)[0];
+        prefs.Put(new Route { Source="demo",Host="",Path="/",Target=selected.Entry.Id });
+        Check(prefs.Match(file,"demo")==null && !Route.Scopes(file).Any(),"file never matches web rules");
+        string settings = Path.Combine(temp,"html-settings.json");
+        var picker = new LinkPicker(path,file,available,true,settings,"demo",prefs);
+        string copy=null;
+        picker.CopyText=s=>copy=s;
+        Check(!picker.TryAutoOpen() && LogicalTreeHelper.FindLogicalNode(picker,"Scope")==null &&
+              Find<TextBox>(picker,"FullUrl").Text==path,"file picker has a path and no rule selector");
+        Check(picker.Shortcut(Key.C,ModifierKeys.Control) && copy==path,"copy original path");
+        foreach (string action in new[]{"summary","inspect"})
+        {
+            var response=picker.WindowAction(AgentJson.Object("action",action),x=>x());
+            Check(Result(response).Get<bool>("localFile") && !AgentJson.Write(response).Contains("50%"),"MCP hides path on "+action);
+        }
+        Captured(temp,delegate {picker.Open(selected,false);},"--profile-directory=Profile 1","--",file.AbsoluteUri);
+        Check(!File.Exists(settings),"file selection never saves a rule");
+        File.Delete(path);
+        bool blocked=false;
+        try { chrome.Command(path,null); } catch (ArgumentException) { blocked=true; }
+        Check(blocked,"check that file still exists at dispatch");
+    }
+
     static void Features(string temp, string output, Browser chrome, Browser firefox, Browser opera, Browser plain)
     {
         Routing(temp);
         string launcher = plain.FileName;
         chrome.FileName = Path.Combine(temp, "chrome.exe");
         File.Copy(launcher, chrome.FileName);
+        HtmlChecks(temp,chrome);
         firefox.FileName = Path.Combine(temp, "firefox.exe");
         opera.FileName = Path.Combine(temp, "opera.exe");
         Check(chrome.Command(link, chrome.Profiles.First(), true).Arguments ==

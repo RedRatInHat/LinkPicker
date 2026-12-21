@@ -15,10 +15,14 @@ Open links from Windows apps in the browser and profile you want. Choose each ti
 
 1. Download the **windows-x64** ZIP from [GitHub Releases](https://github.com/RedRatInHat/LinkPicker/releases) or build it below. Extract the entire archive. The GitHub build is unsigned.
 2. Run **Register.ps1** from the extracted directory in PowerShell. This installs the chooser for your Windows user only. Close any open chooser windows before updating.
-3. Open **LinkPicker** from Start. The first launch registers [supported agents](#agent-connections). Choose **Undo** to disconnect them. If Windows Settings opens, select LinkPicker for **HTTP** and **HTTPS**.
+3. On the LinkPicker page in Windows Settings, click **Set default** for **HTTP**, **HTTPS**, **.html** and **.htm**. Windows requires your confirmation. The installer opens this page on a fresh install or the first upgrade from a links-only build if needed.
 4. Click a link in an email or chat app that uses Windows defaults. Pick a row or press **1–9**. Use **↑ / ↓**, **Home**, **End** and **Enter** for longer lists. **Esc** cancels.
 
-For a quick preview, run the executable with a URL as its only argument. Registration is optional for this test.
+For unattended registration, run `Register.ps1 -NoSettings`. To finish later or choose individual types, use **Settings → General → Open Windows Settings**. Each local HTML file opens the picker. Web rules are skipped and **Ctrl+C** copies the file path.
+
+Opening **LinkPicker** from Start for the first time registers [supported agents](#agent-connections). Choose **Undo** to disconnect them.
+
+For a quick preview, run the executable with a URL or an existing local HTML file's absolute path as its only argument. Registration is optional for this test.
 
 ## Choosing a browser and setting rules
 
@@ -78,7 +82,7 @@ Use the built-in uninstall action or the registered desktop uninstaller to disco
 
 ## Portable
 
-Extract **portable-x64.zip** to a writable folder and run **LinkPicker.Portable.exe**. No installer or admin rights are required. Open **Settings → General → Register with Windows** to list this copy as a browser. LinkPicker opens Windows Settings so you can confirm **LinkPicker Portable** for HTTP and HTTPS. Before moving the folder, switch defaults and remove its registration.
+Extract **portable-x64.zip** to a writable folder and run **LinkPicker.Portable.exe**. No installer or admin rights are required. Open **Settings → General → Register with Windows**, then click **Set default** on the **LinkPicker Portable** page for HTTP, HTTPS, .html and .htm. Before moving the folder, switch defaults and remove its registration.
 
 The EXE stays where you put it. Settings live in **%LOCALAPPDATA%\LinkPicker\portable.json**. Manually added browsers use **portable-browsers.txt** in that folder. Personal preferences stay on this PC. Use the export and import controls to move settings.
 

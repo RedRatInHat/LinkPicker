@@ -10,7 +10,7 @@ E-posta, sohbet ve diğer Windows uygulamalarındaki bağlantılar için tarayı
 
 İş ve kişisel bağlantılarınızı ayırın. Her defasında seçin veya site, bölüm, sayfa ve kaynak uygulama için kural kaydedin. Bağlantıyı açmadan kuralları deneyin.
 
-Windows ayarlarında HTTP ve HTTPS için LinkPicker’ı varsayılan yapın. Her bağlantı için bir profil seçin veya siteler ve sayfalar için kural oluşturun.
+Windows ayarlarında HTTP, HTTPS, .html ve .htm için LinkPicker’ı varsayılan yapın. Her bağlantı için bir profil seçin veya siteler ve sayfalar için kural oluşturun.
 
 Profilleri arayın, URL’nin tamamını kopyalayın veya desteklenen tarayıcılarda Alt + tıklama ile gizli pencere açın. Ayarları içe ve dışa aktarabilirsiniz.
 
@@ -42,4 +42,4 @@ Kişisel
 ## Screenshot captions
 
 1. E-posta, sohbet ve diğer Windows uygulamalarındaki bağlantılar için tarayıcı ve profil seçin.
-2. HTTP ve HTTPS için LinkPicker’ı seçin.
+2. LinkPicker sayfasında “Varsayılan yap”ı seçin.

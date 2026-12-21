@@ -10,7 +10,7 @@ Elige navegador y perfil para enlaces de correo, chat y otras aplicaciones de Wi
 
 Separa tus enlaces de trabajo de los personales. Elige cada vez o guarda reglas para un sitio, sección, página o aplicación de origen. Prueba las reglas sin abrir el enlace.
 
-Elige LinkPicker como predeterminado para HTTP y HTTPS en la configuración de Windows. Selecciona un perfil por enlace o crea reglas para sitios y páginas.
+Elige LinkPicker como predeterminado para HTTP, HTTPS, .html y .htm en la configuración de Windows. Selecciona un perfil por enlace o crea reglas para sitios y páginas.
 
 Busca perfiles, copia la URL completa o usa Alt + clic para abrir una ventana privada en navegadores compatibles. También puedes importar y exportar la configuración.
 
@@ -42,4 +42,4 @@ Trabajo
 ## Screenshot captions
 
 1. Elige navegador y perfil para enlaces de correo, chat y otras aplicaciones de Windows.
-2. Elige LinkPicker para HTTP y HTTPS.
+2. En LinkPicker, pulsa «Establecer como predeterminado».

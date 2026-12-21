@@ -14,33 +14,28 @@ internal static class Installation
     internal const string PortableName = "LinkPicker Portable";
     internal const string PortableCap = @"Software\LinkPicker.Portable\Capabilities";
     internal const string PortableProg = "LinkPicker.Portable.WebLink";
+    internal const string PortableHtml = "LinkPicker.Portable.HTML";
     private const string Registered = @"Software\RegisteredApplications";
     internal static readonly string Exe = Assembly.GetExecutingAssembly().Location;
     internal static readonly bool Portable = String.Equals(Path.GetFileName(Exe),"LinkPicker.Portable.exe",StringComparison.OrdinalIgnoreCase);
     internal static readonly string AppData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LinkPicker");
     internal static readonly string InstalledPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","LinkPicker","LinkPicker.exe");
     internal static string Prog { get { return Portable ? PortableProg : "LinkPicker.WebLink"; } }
+    internal static string HtmlProg { get { return Portable ? PortableHtml : "LinkPicker.HTML"; } }
     internal static bool Installed { get { return String.Equals(Exe,InstalledPath,StringComparison.OrdinalIgnoreCase); } }
-    internal static bool DefaultHandler
-    {
-        get
-        {
-            foreach (string scheme in new[]{"http","https"})
-            {
-                string path = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\" + scheme + @"\UserChoice";
-                if (String.Equals(Registry.GetValue(path,"ProgId",null) as string, Prog, StringComparison.OrdinalIgnoreCase))
-                    return true;
-            }
-            return false;
-        }
-    }
+    internal static bool DefaultHandler { get { return (LinkPicker.EffectiveDefaults() & LinkDefaults.All)!=0; } }
 
     [DllImport("shell32.dll")]
     private static extern void SHChangeNotify(int action, uint flags, IntPtr a, IntPtr b);
 
     internal static bool RegisteredHere(RegistryKey root, string exe)
     {
-        using (var key = root.OpenSubKey(@"Software\Classes\" + PortableProg + @"\shell\open\command"))
+        return OwnsClass(root, PortableProg, exe);
+    }
+
+    private static bool OwnsClass(RegistryKey root, string prog, string exe)
+    {
+        using (var key = root.OpenSubKey(@"Software\Classes\" + prog + @"\shell\open\command"))
             return key != null && String.Equals(key.GetValue("") as string, "\"" + exe + "\" \"%1\"",StringComparison.OrdinalIgnoreCase);
     }
 
@@ -49,9 +44,32 @@ internal static class Installation
         using (var key = root.CreateSubKey(path)) key.SetValue(name,text,RegistryValueKind.String);
     }
 
+    // An in-place portable update has no installer. Extend the registration
+    // only if this exact executable already owns the web handler.
+    internal static bool UpgradePortable(RegistryKey root, string exe)
+    {
+        if (!RegisteredHere(root,exe)) return false;
+        using (var registered = root.OpenSubKey(Registered))
+        using (var types = root.OpenSubKey(PortableCap+@"\FileAssociations"))
+        {
+            if (registered==null || !Object.Equals(registered.GetValue(PortableName),PortableCap) || types!=null) return false;
+        }
+        RegisterPortable(root,exe,true);
+        return true;
+    }
+
+    internal static bool UpdatePortableRegistration()
+    {
+        if (!Portable || !UpgradePortable(Registry.CurrentUser,Exe)) return false;
+        SHChangeNotify(0x08000000,0,IntPtr.Zero,IntPtr.Zero);
+        return true;
+    }
+
     internal static void RegisterPortable(RegistryKey root, string exe, bool add)
     {
         string cls = @"Software\Classes\" + PortableProg;
+        string html = @"Software\Classes\" + PortableHtml;
+        var extensions = new[]{".html",".htm"};
         bool own = RegisteredHere(root,exe);
         using (var current = root.OpenSubKey(cls))
         using (var capabilities = root.OpenSubKey(PortableCap))
@@ -63,12 +81,18 @@ internal static class Installation
         }
         if (add)
         {
+            using (var existing = root.OpenSubKey(html))
+                if (existing != null && !OwnsClass(root,PortableHtml,exe)) throw new InvalidOperationException();
             string icon = "\"" + exe + "\",0";
-            Value(root,cls + @"\shell\open\command","","\"" + exe + "\" \"%1\"");
             Value(root,cls,"",PortableName);
             Value(root,cls,"URL Protocol","");
-            Value(root,cls + @"\DefaultIcon","",icon);
-            foreach (var key in new[]{cls + @"\Application",PortableCap})
+            Value(root,html,"","HTML");
+            foreach (var handler in new[]{cls,html})
+            {
+                Value(root,handler + @"\shell\open\command","","\"" + exe + "\" \"%1\"");
+                Value(root,handler + @"\DefaultIcon","",icon);
+            }
+            foreach (var key in new[]{cls + @"\Application",html + @"\Application",PortableCap})
             {
                 Value(root,key,"ApplicationName",PortableName);
                 Value(root,key,"ApplicationIcon",icon);
@@ -76,6 +100,11 @@ internal static class Installation
             }
             Value(root,PortableCap + @"\URLAssociations","http",PortableProg);
             Value(root,PortableCap + @"\URLAssociations","https",PortableProg);
+            foreach (string ext in extensions)
+            {
+                Value(root,PortableCap + @"\FileAssociations",ext,PortableHtml);
+                Value(root,@"Software\Classes\" + ext + @"\OpenWithProgids",PortableHtml,"");
+            }
             Value(root,Registered,PortableName,PortableCap);
         }
         else if (own)
@@ -83,6 +112,13 @@ internal static class Installation
             using (var key = root.OpenSubKey(Registered,true))
                 if (key != null) key.DeleteValue(PortableName,false);
             root.DeleteSubKeyTree(cls,false);
+            if (OwnsClass(root,PortableHtml,exe))
+            {
+                foreach (string ext in extensions)
+                    using (var key = root.OpenSubKey(@"Software\Classes\" + ext + @"\OpenWithProgids",true))
+                        if (key != null) key.DeleteValue(PortableHtml,false);
+                root.DeleteSubKeyTree(html,false);
+            }
             root.DeleteSubKeyTree(PortableCap,false);
             using (var parent = root.OpenSubKey(@"Software\LinkPicker.Portable"))
                 if (parent == null || parent.ValueCount != 0 || parent.SubKeyCount != 0) return;
@@ -152,7 +188,7 @@ internal sealed partial class LinkPicker
     }
 
     private static string RemoveLabel { get { return T("Удалить приложение","Uninstall app"); } }
-    private static string ChooseDefault { get { return T("Сначала назначьте другой браузер для HTTP и HTTPS, затем повторите попытку.","Choose another default for HTTP and HTTPS first, then try again."); } }
+    private static string ChooseDefault { get { return T("Сначала выберите другое приложение для ссылок и HTML-файлов.","Choose another default for links and HTML files first."); } }
 
     private void InstallationControls(Window window, StackPanel list, Action refreshDefaults)
     {
@@ -173,12 +209,12 @@ internal sealed partial class LinkPicker
                     Installation.Toggle(register);
                     refresh();
                     refreshDefaults();
-                    if (register && CheckDefaults()!=LinkDefaults.Both) OpenDefaults(window);
+                    if (register && NeedsDefaults(CheckDefaults())) OpenDefaults(window);
                 }
                 catch (Exception) { MessageBox.Show(window,T("Не удалось изменить регистрацию. Проверьте, не зарегистрирована ли другая копия.","Registration failed. Check whether another copy is registered."),AppTitle); }
             });
             refresh();
-            HoverHint(toggle,T("Регистрация для HTTP и HTTPS без перемещения файлов.","Use this copy for HTTP and HTTPS without moving it. Windows lets you choose the default."));
+            HoverHint(toggle, "HTTP, HTTPS, .html, .htm");
             list.Children.Add(toggle);
         }
         if (!Packaged && !Installation.Installed && !Installation.Portable) return;
@@ -216,10 +252,10 @@ internal sealed partial class LinkPicker
         if (!Packaged) body.Children.Add(Note(Installation.Exe));
         body.Children.Add(Note(T("Подключения к агентам будут отключены. Записи, изменённые вручную, сохранятся.",
             "Agents will be disconnected. Manually edited entries will be kept.")));
-        if ((CheckDefaults() & LinkDefaults.Both) != 0)
+        if ((CheckDefaults() & LinkDefaults.All) != 0)
         {
-            var note = Note(T("После удаления Windows может предложить выбрать браузер при открытии ссылки.",
-                "Windows may ask you to choose a browser the next time you open a link."));
+            var note = Note(T("При следующем открытии ссылки или HTML-файла Windows может предложить выбрать браузер.",
+                "Windows may ask you to choose a browser the next time you open a link or HTML file."));
             note.Name = "DefaultRemovalNote";
             body.Children.Add(note);
         }

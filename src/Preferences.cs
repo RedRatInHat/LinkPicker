@@ -81,7 +81,7 @@ internal sealed class Route
 
     internal static IEnumerable<Route> Scopes(Uri uri)
     {
-        if (uri.UserInfo.Length != 0) yield break;
+        if (uri.IsFile || uri.UserInfo.Length != 0) yield break;
         yield return Create(uri, "/", false);
         string path = uri.AbsolutePath;
         for (int i = 1; i <= path.Length; ++i)
@@ -199,7 +199,7 @@ internal sealed class Preferences
     {
         source = SourceApp.Normalize(source);
         // A blank source on a saved rule means any known app. A blank caller always asks.
-        if (source == null || uri.UserInfo.Length != 0) return null;
+        if (source == null || uri.IsFile || uri.UserInfo.Length != 0) return null;
         string host = Route.Authority(uri);
         return Routes.Where(r => (r.Source == null || String.Equals(source, r.Source, StringComparison.OrdinalIgnoreCase)) &&
                 r.Matches(host, uri.AbsolutePath))

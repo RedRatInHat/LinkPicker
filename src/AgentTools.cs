@@ -43,7 +43,7 @@ internal sealed class AgentTools
             "url",Url,"profile",Target,"private",Private),
         Spec("show","Show a new LinkPicker picker for a URL, or open settings if URL is omitted. Returns a window ID.",false,"","url",Url),
         Spec("windows","List open windows belonging to this copy of LinkPicker. Only host names are returned, not full URLs.",true,""),
-        Spec("window","Operate one LinkPicker window. Inspect first. Choose uses profile and optional private. Search and set_text use text. Activate clicks a control. Select uses a menu index. Inspect again after each dialog change. read_url explicitly reveals the full URL.",false,"window action",
+        Spec("window","Operate one LinkPicker window. Inspect first. Choose uses profile and optional private. Search and set_text use text. Activate clicks a control. Select uses a menu index. Inspect again after each dialog change. read_url explicitly reveals the full URL or local file URI.",false,"window action",
             "window",Field("string","Window ID from windows or show."),"action",ActionWindow,
             "profile",Target,"private",Private,"control",Field("string","Control ID from inspect."),
             "text",Field("string","Search term or field value."),"index",Field("integer","Zero-based menu item."),

@@ -65,9 +65,18 @@
                     if (-not $portable -and $key.GetValue($legacy) -eq $cap) { $key.DeleteValue($legacy,$false) }
                 } finally { $key.Dispose() }
             }
+            $htmlProg = if ($portable) { 'LinkPicker.Portable.HTML' } else { 'LinkPicker.HTML' }
+            $htmlClass = "Software\Classes\$htmlProg"
+            if ([Microsoft.Win32.Registry]::GetValue("HKEY_CURRENT_USER\$htmlClass\shell\open\command",'','') -eq $command) {
+                foreach ($ext in '.html','.htm') {
+                    $key = $user.OpenSubKey("Software\Classes\$ext\OpenWithProgids",$true)
+                    if ($key) { try { $key.DeleteValue($htmlProg,$false) } finally { $key.Dispose() } }
+                }
+                $user.DeleteSubKeyTree($htmlClass,$false)
+            }
             $user.DeleteSubKeyTree($class,$false)
             $user.DeleteSubKeyTree($cap,$false)
-            # Leave protocol choices to Windows. Only our handler was unregistered.
+            # Leave protocol and file choices to Windows.
             [LinkPickerRegistration]::SHChangeNotify(0x08000000,0,[IntPtr]::Zero,[IntPtr]::Zero)
         }
         $key = $user.OpenSubKey($scope,$true)

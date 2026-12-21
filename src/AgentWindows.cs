@@ -64,9 +64,10 @@ internal sealed partial class LinkPicker
     {
         string action=args.Get<string>("action");
         Window current=ActiveDialog();
-        string host=address==null?null:Route.Authority(address);
+        string host=address==null || address.IsFile ? null : Route.Authority(address);
+        bool localFile=address!=null && address.IsFile;
         bool dialog=current!=this;
-        if (action=="summary") return new {window=PickerChannel.Id,host,source=sourceApp,dialog,title=current.Title};
+        if (action=="summary") return new {window=PickerChannel.Id,host,localFile,source=sourceApp,dialog,title=current.Title};
         if (action=="focus") { current.WindowState=WindowState.Normal; return new {focused=current.Activate()}; }
         if (action=="move")
         {
@@ -91,7 +92,7 @@ internal sealed partial class LinkPicker
             var profiles=address==null || destinations==null ? null : destinations.Where(x=>!x.Entry.Hidden && x.Contains(pickerSearch.Text.Trim())).Select(AgentTools.Profile).ToArray();
             var notes=dialog ? new[]{"TestResult","TestReason"}.Select(n=>LogicalTreeHelper.FindLogicalNode(current,n) as TextBlock)
                 .Where(e=>e!=null).Select(e=>e.Text).ToArray() : null;
-            return new {window=PickerChannel.Id,host,source=sourceApp,dialog,title=current.Title,profiles,notes,
+            return new {window=PickerChannel.Id,host,localFile,source=sourceApp,dialog,title=current.Title,profiles,notes,
                 search=pickerSearch==null?null:pickerSearch.Text, scope=scope==null?null:scope.Label,
                 controls=ids.Select(x=>Description(x.Value,x.Key)).ToArray()};
         }
@@ -138,11 +139,11 @@ internal sealed partial class LinkPicker
             prefs=p;
             if (p.Language!=null) Strings.Use(p.Language);
             scope=null;
-            RenderPicker(address==null ? null : Browsers.Find(scheme));
+            RenderPicker(address==null ? null : Browsers.Find(association));
             return new {refreshed=true};
         }
         AgentTools.Require(address!=null,"This window has no URL.");
-        if (action=="read_url") return new {url};
+        if (action=="read_url") return new {url=localFile ? address.AbsoluteUri : url};
         if (action=="copy") { CopyText(url); return new {copied=true}; }
         if (action=="search")
         {

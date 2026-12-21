@@ -95,7 +95,7 @@ internal sealed partial class LinkPicker
     {
         first = connect && ConnectOnLaunch();
         if (browsers == null) browsers = Browsers.Find("https");
-        int tab = HasAgentNotice ? 3 : CheckDefaults() == LinkDefaults.Both ? 0 : 2;
+        int tab = HasAgentNotice ? 3 : CheckDefaults() == LinkDefaults.All ? 0 : 2;
         standalone = SettingsWindow(prefs.Draft(), browsers, tab);
         standalone.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         standalone.ShowInTaskbar = true;
@@ -110,7 +110,7 @@ internal sealed partial class LinkPicker
         shown = delegate {
             window.ContentRendered -= shown;
             if (prefs.LoadFailed) SettingsReadError(window);
-            OnFirstDisplay(window, first);
+            if (connect) OfferLaunchDefaults(window);
         };
         window.ContentRendered += shown;
         using (var channel = new PickerChannel(this)) window.ShowDialog();
@@ -130,8 +130,8 @@ internal sealed partial class LinkPicker
             SettingsReadError(this);
             return;
         }
-        if (browsers == null || settingsPath != null) browsers = Browsers.Find(scheme ?? "https");
-        var dialog = SettingsWindow(prefs.Draft(), browsers);
+        if (browsers == null || settingsPath != null) browsers = Browsers.Find(association ?? "https");
+        var dialog = SettingsWindow(prefs.Draft(), address != null && address.IsFile ? Browsers.Find("https") : browsers);
         dialog.ShowDialog();
         if (address != null) Fill(browsers);
     }
@@ -368,7 +368,7 @@ internal sealed partial class LinkPicker
         panel.Children.Add(addressPanel);
         addressPanel.Children.Add(FieldLabel(T("Адрес", "Address")));
         string value = current != null ? current.EditAddress :
-            (address != null && address.UserInfo.Length == 0 ? Route.Create(address,address.AbsolutePath,true).EditAddress : "");
+            (address != null && !address.IsFile && address.UserInfo.Length == 0 ? Route.Create(address,address.AbsolutePath,true).EditAddress : "");
         var path = Input("RuleAddress", T("Сайт или путь", "Site or path"), value);
         path.Background = tile;
         path.Height = 38;

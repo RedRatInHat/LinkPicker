@@ -10,7 +10,7 @@ Choisissez le navigateur et le profil pour les liens de vos courriels, discussio
 
 Séparez vos liens personnels et professionnels. Choisissez à chaque fois ou enregistrez des règles par site, section, page ou application source. Testez vos règles sans ouvrir le lien.
 
-Dans les paramètres Windows, choisissez LinkPicker par défaut pour HTTP et HTTPS. Sélectionnez un profil par lien ou créez des règles pour vos sites et pages.
+Dans les paramètres Windows, choisissez LinkPicker par défaut pour HTTP, HTTPS, .html et .htm. Sélectionnez un profil par lien ou créez des règles pour vos sites et pages.
 
 Cherchez un profil, copiez l’URL complète ou utilisez Alt + clic pour ouvrir une fenêtre privée dans les navigateurs compatibles. Importez et exportez vos paramètres.
 
@@ -42,4 +42,4 @@ Travail
 ## Screenshot captions
 
 1. Choisissez le navigateur et le profil pour les liens de vos courriels, discussions et applications Windows.
-2. Choisissez LinkPicker pour HTTP et HTTPS.
+2. Sur la page LinkPicker, cliquez sur « Définir par défaut ».

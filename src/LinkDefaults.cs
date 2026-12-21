@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -8,7 +9,12 @@ using System.Windows.Controls;
 // The shell resolves the effective association, including a packaged handler.
 // Registering a candidate and selecting it as the default are separate actions.
 [Flags]
-internal enum LinkDefaults { None = 0, Http = 1, Https = 2, Both = Http | Https, Unknown = 4, Unregistered = 8 }
+internal enum LinkDefaults
+{
+    None = 0, Http = 1, Https = 2, Html = 4, Htm = 8,
+    Web = Http | Https, Files = Html | Htm, All = Web | Files,
+    Unknown = 16, Unregistered = 32
+}
 
 internal sealed partial class LinkPicker
 {
@@ -16,25 +22,49 @@ internal sealed partial class LinkPicker
     private static extern int AssocQueryStringW(uint flags, uint field, string scheme, string extra,
         StringBuilder output, ref uint length);
 
-    private static string Association(string scheme, bool packaged)
+    internal static string Association(string type, bool packaged)
     {
         const uint IsProtocol=0x1000, ProgId=20, AppId=21;
         var buffer=new StringBuilder(2048);
         uint length=(uint)buffer.Capacity;
-        int hr=AssocQueryStringW(IsProtocol,packaged ? AppId : ProgId,scheme,null,buffer,ref length);
+        uint flags=type.StartsWith(".",StringComparison.Ordinal) ? 0 : IsProtocol;
+        int hr=AssocQueryStringW(flags,packaged ? AppId : ProgId,type,null,buffer,ref length);
         if (hr==0 && buffer.Length>0) return buffer.ToString();
+        if (hr==unchecked((int)0x80070483)) return ""; // ERROR_NO_ASSOCIATION
         // A traditional handler may have no AUMID. A valid ProgID still means
         // there is a known handler and it isn't our packaged application.
-        if (packaged && Association(scheme,false)!=null) return "";
+        if (packaged && Association(type,false)!=null) return "";
         return null;
     }
 
-    internal static LinkDefaults ResolveDefaults(string expected, string http, string https)
+    private static readonly string[] DefaultTypes={"http","https",".html",".htm"};
+
+    internal static LinkDefaults ResolveDefaults(string webId, string fileId, Func<string,string> query)
     {
-        if (String.IsNullOrEmpty(expected)) return LinkDefaults.Unregistered;
-        if (http==null || https==null) return LinkDefaults.Unknown;
-        return (String.Equals(expected,http,StringComparison.OrdinalIgnoreCase) ? LinkDefaults.Http : LinkDefaults.None)
-            | (String.Equals(expected,https,StringComparison.OrdinalIgnoreCase) ? LinkDefaults.Https : LinkDefaults.None);
+        if (String.IsNullOrEmpty(webId) || String.IsNullOrEmpty(fileId)) return LinkDefaults.Unregistered;
+        LinkDefaults state=LinkDefaults.None;
+        for (int i=0;i<DefaultTypes.Length;i++)
+        {
+            string type=DefaultTypes[i], actual=query(type);
+            string expected=HtmlFiles.Supports(type) ? fileId : webId;
+            if (actual==null) state|=LinkDefaults.Unknown;
+            else if (String.Equals(expected,actual,StringComparison.OrdinalIgnoreCase)) state|=(LinkDefaults)(1<<i);
+        }
+        return state;
+    }
+
+    internal static string MissingTypes(LinkDefaults state)
+    {
+        var missing=new List<string>();
+        for (int i=0;i<DefaultTypes.Length;i++)
+            if ((state & (LinkDefaults)(1<<i))==0)
+                missing.Add(HtmlFiles.Supports(DefaultTypes[i]) ? DefaultTypes[i] : DefaultTypes[i].ToUpperInvariant());
+        return String.Join(", ",missing);
+    }
+
+    internal static bool NeedsDefaults(LinkDefaults state)
+    {
+        return (state & (LinkDefaults.Unregistered|LinkDefaults.Unknown))==0 && state!=LinkDefaults.All;
     }
 
     internal static LinkDefaults EffectiveDefaults()
@@ -43,15 +73,27 @@ internal sealed partial class LinkPicker
         {
             if (DefaultSettings()=="ms-settings:defaultapps") return LinkDefaults.Unregistered;
             string id=CurrentAppId();
-            return ResolveDefaults(id ?? Installation.Prog,Association("http",id!=null),Association("https",id!=null));
+            return ResolveDefaults(id ?? Installation.Prog,id ?? Installation.HtmlProg,type=>Association(type,id!=null));
         }
         catch (Exception) { return LinkDefaults.Unknown; }
     }
 
     internal Func<LinkDefaults> CheckDefaults=EffectiveDefaults;
-    internal Action LaunchDefaults=delegate {
+    private static void LaunchDefaultPage()
+    {
         using (Process p=Process.Start(new ProcessStartInfo(DefaultSettings()) { UseShellExecute=true })) { }
-    };
+    }
+    internal Action LaunchDefaults=LaunchDefaultPage;
+
+    // Run after desktop registration without opening the picker, connecting
+    // MCP clients or waiting for the user to close Windows Settings.
+    internal static int ConfigureDefaults(LinkDefaults state, Action open)
+    {
+        if (state==LinkDefaults.All) return 0;
+        if (!NeedsDefaults(state)) return 1;
+        open();
+        return 0;
+    }
 
     private void OpenDefaults(Window owner)
     {
@@ -83,17 +125,18 @@ internal sealed partial class LinkPicker
         panel.Children.Add(caption);
         Action refresh=delegate {
             var state=CheckDefaults();
-            bool hidden=state==LinkDefaults.Both || state==LinkDefaults.Unregistered;
+            bool hidden=state==LinkDefaults.Unregistered;
             card.Visibility=hidden ? Visibility.Collapsed : Visibility.Visible;
             if (hidden) { caption.Text=""; return; }
-            string hint=state==LinkDefaults.Unknown ? T("Выбор браузера для ссылок","Choose where links open") :
-                state==LinkDefaults.Http ? T("Выберите LinkPicker для HTTPS.","Choose LinkPicker for HTTPS.") :
-                state==LinkDefaults.Https ? T("Выберите LinkPicker для HTTP.","Choose LinkPicker for HTTP.") :
-                T("Выберите LinkPicker для HTTP и HTTPS.","Choose LinkPicker for HTTP and HTTPS.");
+            if (!NeedsDefaults(state))
+            {
+                caption.Text=state==LinkDefaults.All ? "HTTP, HTTPS, .html, .htm" : T("Выбор браузера для ссылок","Choose where links open");
+                HoverHint(open,T("Открыть настройки Windows","Open Windows Settings"));
+                return;
+            }
+            string hint=T("На странице LinkPicker нажмите «По умолчанию».","Select Set default on the LinkPicker page.");
             HoverHint(open,Installation.Portable ? hint.Replace("LinkPicker",Installation.PortableName) : hint);
-            caption.Text=state==LinkDefaults.Unknown ? T("Выбор браузера для ссылок","Choose where links open") :
-                T("Не назначено","Not set") + "  ·  " +
-                (state==LinkDefaults.Http ? "HTTPS" : state==LinkDefaults.Https ? "HTTP" : "HTTP, HTTPS");
+            caption.Text=T("Не назначено","Not set") + "  ·  " + MissingTypes(state);
         };
         EventHandler update=delegate { refresh(); };
         refresh();
@@ -102,12 +145,25 @@ internal sealed partial class LinkPicker
         return refresh;
     }
 
-    internal void OnFirstDisplay(Window window, bool first)
+    internal void OnFirstDisplay(Window window, bool fromStart, IDictionary<string,object> packageSettings)
     {
-        // Do not prompt when a URL, --setup or an agent started us. Re-check
-        // immediately before opening the system page in case the user switched.
-        if (!first || Installation.Portable) return;
+        // Package settings survive updates. Keep this independent from agent
+        // onboarding so upgrading a web-only package offers HTML once too.
+        const string key="DefaultTypes.HttpHttpsHtmlHtm";
+        if (!fromStart || packageSettings==null || packageSettings.ContainsKey(key)) return;
         var state=CheckDefaults();
-        if (state==LinkDefaults.None || state==LinkDefaults.Http || state==LinkDefaults.Https) OpenDefaults(window);
+        if (state!=LinkDefaults.All && !NeedsDefaults(state)) return;
+        packageSettings[key]=true;
+        if (state!=LinkDefaults.All) OpenDefaults(window);
+    }
+
+    private void OfferLaunchDefaults(Window window)
+    {
+        try
+        {
+            if (Packaged) OnFirstDisplay(window,true,Windows.Storage.ApplicationData.Current.LocalSettings.Values);
+            else if (Installation.UpdatePortableRegistration() && NeedsDefaults(CheckDefaults())) OpenDefaults(window);
+        }
+        catch (Exception) { } // General still exposes the Windows page.
     }
 }

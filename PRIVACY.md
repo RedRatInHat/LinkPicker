@@ -12,7 +12,9 @@ When you save a choice or edit settings, LinkPicker stores browser and profile i
 
 LinkPicker uses the app name supplied at launch or a temporary Windows process snapshot to check the parent chain. It can also check the foreground window's process name. If the source is unknown, LinkPicker skips all rules and opens the picker. It keeps no source history. Only source names you choose in rules are saved. An **Always ask** rule opens the picker. Test links stay in memory while the tester is open. The optional JSON export contains your settings, including local paths and source rules. Keep this file private.
 
-The language selection is stored locally. Portable settings and added browser paths use portable.json and portable-browsers.txt in the LinkPicker folder under LocalAppData. Registering with Windows adds an optional per-user HTTP and HTTPS handler. Uninstall app in Settings removes the selected desktop edition and its local preferences. Exported files remain where you saved them. For the Store edition Windows manages removal.
+The language selection is stored locally. Portable settings and added browser paths use portable.json and portable-browsers.txt in the LinkPicker folder under LocalAppData. Registering with Windows registers this copy for HTTP, HTTPS, .html and .htm. Windows asks you to confirm the defaults. Uninstall app in Settings removes the selected desktop edition and its local preferences. Exported files remain where you saved them. For the Store edition Windows manages removal.
+
+For a local .html or .htm file, LinkPicker displays its path and passes it to the browser you choose. LinkPicker does not read the HTML content or save the path in rules. Connected agents can explicitly request the path of a file in an open picker.
 
 ### Agent connections
 
@@ -36,7 +38,9 @@ LinkPicker работает на компьютере. Приложение не
 
 При сохранении выбора или настроек LinkPicker записывает идентификаторы браузеров и профилей, их отображаемые имена, порядок, видимость и правила в %LOCALAPPDATA%\LinkPicker\settings.json. В версии MSIX Windows может перенаправить файл в локальную папку приложения. В правиле сохраняются сайт, выбранный путь, браузер, профиль и режим открытия. Путь может содержать личные данные. Параметры запроса, фрагмент и реквизиты входа в правила не попадают. Подходящие ссылки открываются автоматически. Правила можно удалить в разделе «Настройки → Правила».
 
-Выбор языка хранится локально. Переносная версия сохраняет настройки и пути к добавленным браузерам в portable.json и portable-browsers.txt в папке LinkPicker внутри LocalAppData. Регистрация обработчика HTTP и HTTPS для текущего пользователя Windows выполняется по желанию. Кнопка «Удалить приложение» удаляет выбранную версию и её настройки. Экспортированные файлы остаются на месте. Удалением версии из Store управляет Windows.
+Выбор языка хранится локально. Переносная версия сохраняет настройки и пути к добавленным браузерам в portable.json и portable-browsers.txt в папке LinkPicker внутри LocalAppData. Регистрация добавляет эту копию в список приложений для HTTP, HTTPS, .html и .htm. Выбор приложения по умолчанию подтверждаете вы в параметрах Windows. Кнопка «Удалить приложение» удаляет выбранную версию и её настройки. Экспортированные файлы остаются на месте. Удалением версии из Store управляет Windows.
+
+Для локального файла .html или .htm LinkPicker показывает путь и передаёт его выбранному браузеру. LinkPicker не читает содержимое HTML и не сохраняет путь в правилах. Подключённый агент может отдельно запросить путь к файлу в открытом окне выбора.
 
 ### Подключение к агентам
 

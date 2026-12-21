@@ -10,7 +10,7 @@ Wybierz przeglądarkę i profil dla linków z poczty, czatów i innych aplikacji
 
 Oddziel linki służbowe od prywatnych. Wybieraj za każdym razem lub zapisz reguły dla witryny, sekcji, strony albo aplikacji źródłowej. Sprawdzaj reguły bez otwierania linku.
 
-W ustawieniach Windows wybierz LinkPicker jako domyślną aplikację dla HTTP i HTTPS. Wybieraj profil przy każdym linku lub utwórz reguły dla witryn i stron.
+W ustawieniach Windows wybierz LinkPicker jako domyślną aplikację dla HTTP, HTTPS, .html i .htm. Wybieraj profil przy każdym linku lub utwórz reguły dla witryn i stron.
 
 Wyszukaj profil, skopiuj pełny adres URL lub otwórz okno prywatne za pomocą Alt + kliknięcie w obsługiwanych przeglądarkach. Możesz także przenosić ustawienia.
 
@@ -42,4 +42,4 @@ Praca
 ## Screenshot captions
 
 1. Wybierz przeglądarkę i profil dla linków z poczty, czatów i innych aplikacji Windows.
-2. Wybierz LinkPicker dla HTTP i HTTPS.
+2. Na stronie LinkPicker wybierz „Ustaw domyślne”.

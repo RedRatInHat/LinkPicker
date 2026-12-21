@@ -76,7 +76,7 @@ internal sealed partial class LinkPicker
         DialogHead(window,root);
         var panel = new StackPanel();
         panel.Children.Add(FieldLabel(T("Ссылка", "Link")));
-        var field = Input("TestUrl", T("Ссылка", "Link"), url ?? "");
+        var field = Input("TestUrl", T("Ссылка", "Link"), address != null && !address.IsFile ? url : "");
         field.FontFamily = new FontFamily("Consolas");
         field.Height = 38;
         field.Background = tile;

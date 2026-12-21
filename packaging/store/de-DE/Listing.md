@@ -10,7 +10,7 @@ Wählen Sie Browser und Profil für Links aus E-Mails, Chats und anderen Windows
 
 Trennen Sie berufliche und private Links. Entscheiden Sie jedes Mal neu oder speichern Sie Regeln für Websites, Bereiche, Seiten oder Quell-Apps. Testen Sie Regeln, ohne den Link zu öffnen.
 
-Legen Sie LinkPicker in Windows als Standard für HTTP und HTTPS fest. Wählen Sie für jeden Link ein Profil oder erstellen Sie Regeln für Websites und Seiten.
+Legen Sie LinkPicker in Windows als Standard für HTTP, HTTPS, .html und .htm fest. Wählen Sie für jeden Link ein Profil oder erstellen Sie Regeln für Websites und Seiten.
 
 Suchen Sie nach Profilen, kopieren Sie die vollständige URL oder öffnen Sie mit Alt + Klick ein privates Fenster in unterstützten Browsern. Einstellungen lassen sich importieren und exportieren.
 
@@ -42,4 +42,4 @@ Arbeit
 ## Screenshot captions
 
 1. Wählen Sie Browser und Profil für Links aus E-Mails, Chats und anderen Windows-Apps.
-2. LinkPicker für HTTP und HTTPS wählen.
+2. Wählen Sie bei LinkPicker „Als Standard festlegen“.

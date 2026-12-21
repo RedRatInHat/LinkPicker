@@ -52,8 +52,9 @@ internal sealed partial class LinkPicker
     private void AddressBar(StackPanel root)
     {
         var bar = new DockPanel { Margin = new Thickness(0,10,0,6) };
-        copyButton = IconButton("CopyLink", T("Копировать ссылку", "Copy link"), CopySymbol, CopyLink);
-        copyButton.ToolTip = T("Копировать ссылку", "Copy link") + "   ·   Ctrl+C";
+        string label = address.IsFile ? T("Копировать путь", "Copy path") : T("Копировать ссылку", "Copy link");
+        copyButton = IconButton("CopyLink", label, CopySymbol, CopyLink);
+        copyButton.ToolTip = label + "   ·   Ctrl+C";
         AutomationProperties.SetAcceleratorKey(copyButton, "Ctrl+C");
         copyButton.Margin = new Thickness(8,0,0,0);
         copyButton.Height = copyButton.Width = 38;
@@ -65,7 +66,7 @@ internal sealed partial class LinkPicker
             FontFamily = new FontFamily("Consolas"), FontSize = 14, VerticalContentAlignment = VerticalAlignment.Center,
             TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 108 };
         TextActions(fullUrl);
-        AutomationProperties.SetName(fullUrl, T("Полный адрес", "Full URL"));
+        AutomationProperties.SetName(fullUrl, address.IsFile ? T("Путь к файлу", "File path") : T("Полный адрес", "Full URL"));
         var field = new Border { Background = tile, BorderBrush = border, BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(7), Padding = new Thickness(8,5,6,5), MinHeight = 38, Child = fullUrl };
         fullUrl.GotKeyboardFocus += delegate { field.BorderBrush = accent; };
@@ -101,10 +102,7 @@ internal sealed partial class LinkPicker
 
     private void PickerFooter(StackPanel root)
     {
-        scopeButton = Selector("Scope", "", Bookmark, ChooseScope, out scopeLabel);
-        scopeButton.IsEnabled = address.UserInfo.Length == 0;
-        SetScope(null);
-        var footer = new DockPanel { Margin = new Thickness(0,12,0,0) };
+        var footer = new DockPanel { Margin = new Thickness(0,12,0,0), LastChildFill = !address.IsFile };
         Button add = null;
         add = IconButton("AddBrowser", T("Добавить браузер", "Add browser"), NewBrowser, delegate { Manage(add); });
         add.ToolTip = T("Добавить браузер или убрать добавленный вручную", "Add or remove a browser executable");
@@ -112,7 +110,13 @@ internal sealed partial class LinkPicker
         add.Margin = new Thickness(8,0,0,0);
         DockPanel.SetDock(add, Dock.Right);
         footer.Children.Add(add);
-        footer.Children.Add(scopeButton);
+        if (!address.IsFile)
+        {
+            scopeButton = Selector("Scope", "", Bookmark, ChooseScope, out scopeLabel);
+            scopeButton.IsEnabled = address.UserInfo.Length == 0;
+            SetScope(null);
+            footer.Children.Add(scopeButton);
+        }
         root.Children.Add(footer);
         status = new TextBlock { Foreground = text, FontSize = 13, TextWrapping = TextWrapping.Wrap,
             Visibility = Visibility.Collapsed, Margin = new Thickness(0,9,0,0) };
