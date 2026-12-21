@@ -87,6 +87,7 @@ internal static partial class Checks
                 var card=Find<Border>(view,"DefaultCard");
                 Check((card.Visibility==Visibility.Visible)==(prompt || state==LinkDefaults.Unknown),"appropriate retry card "+state);
                 string text=Find<TextBlock>(view,"DefaultStatus").Text;
+                if (prompt) CheckHint(view,"WindowsSettings","LinkPicker");
                 if (state==LinkDefaults.Http) Check(text.Contains("HTTPS") && !text.Replace("HTTPS","").Contains("HTTP"),"only HTTPS needed");
                 if (state==LinkDefaults.Https) Check(text.Contains("HTTP") && !text.Contains("HTTPS"),"only HTTP needed");
                 if (mode=="first" && state==LinkDefaults.Http)

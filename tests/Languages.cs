@@ -49,9 +49,19 @@ internal static partial class Checks
                 Check(lang.TranslatePoint(new Point(),layout).X < settings.TranslatePoint(new Point(),layout).X &&
                     AutomationProperties.GetName(lang).Contains(language.Name), "language before gear");
                 var d = w.SettingsWindow(new Preferences(),dummy);
+                CheckHint(d,"ProfileName");
                 Click(d,"GeneralTab");
+                CheckHint(d,"NearCursor");
+                CheckHint(d,"Import");
+                CheckHint(d,"Export");
+                Check(VisibleContent(d).OfType<TextBlock>().All(x=>!x.Text.Contains(Environment.NewLine)) &&
+                    Find<TextBlock>(d,"TransferStatus").Visibility==Visibility.Collapsed,
+                    "no persistent help or blank transfer status "+language.Code);
                 RenderDialog(d,Path.Combine(language.Code=="ru"||language.Code=="zh-hant" ? output : temp,"settings-"+language.Code+".png"));
                 Check(Find<Button>(d,"Language").ActualWidth>0 && Find<Button>(d,"Save").ActualHeight>0,"settings language button");
+                Click(d,"RulesTab");
+                CheckHint(d,"NewRule");
+                CheckHint(d,"TestRule");
                 d.Close();
                 var grid = w.LanguageGrid(delegate(string code){});
                 grid.Measure(new Size(400,460));

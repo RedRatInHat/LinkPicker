@@ -178,11 +178,13 @@ internal sealed partial class LinkPicker
                 catch (Exception) { MessageBox.Show(window,T("Не удалось изменить регистрацию. Проверьте, не зарегистрирована ли другая копия.","Registration failed. Check whether another copy is registered."),AppTitle); }
             });
             refresh();
-            list.Children.Add(Note(T("Используйте эту копию для HTTP и HTTPS без перемещения файлов. Браузер по умолчанию выбирается в Windows.","Use this copy for HTTP and HTTPS without moving it. Windows lets you choose the default.")));
+            HoverHint(toggle,T("Регистрация для HTTP и HTTPS без перемещения файлов.","Use this copy for HTTP and HTTPS without moving it. Windows lets you choose the default."));
             list.Children.Add(toggle);
         }
         if (!Packaged && !Installation.Installed && !Installation.Portable) return;
         var remove = SmallButton("Uninstall",RemoveLabel, delegate { ConfirmRemoval(window).ShowDialog(); });
+        if (Packaged) HoverHint(remove,T("Откроется список установленных приложений Windows. Найдите LinkPicker и выберите «Удалить».","Windows will open Installed apps. Find LinkPicker and choose Uninstall."));
+        else HoverHint(remove,Installation.Exe);
         remove.Margin = new Thickness(0,12,0,0);
         remove.Height = 36;
         remove.HorizontalAlignment = HorizontalAlignment.Left;
@@ -194,7 +196,7 @@ internal sealed partial class LinkPicker
 
     internal Window ConfirmRemoval(Window owner)
     {
-        var dialog = Dialog(owner,T("Удалить LinkPicker?","Uninstall LinkPicker?"),520,410);
+        var dialog = Dialog(owner,T("Удалить LinkPicker?","Uninstall LinkPicker?"),520,350);
         if (!owner.IsVisible)
         {
             // When launched from Windows' Installed apps this is the only window.
@@ -209,8 +211,8 @@ internal sealed partial class LinkPicker
         status.Foreground = accent;
         var body = new StackPanel();
         body.Children.Add(Note(Packaged ?
-            T("Откроется список установленных приложений Windows. Найдите LinkPicker и выберите «Удалить».","Windows will open Installed apps. Find LinkPicker and choose Uninstall.") :
-            T("Будут удалены эта копия LinkPicker, её настройки, правила и регистрация в Windows. Другие файлы и экспортированные настройки сохранятся.","This removes this copy of LinkPicker, its settings, saved rules and browser registration. Other files and exported settings are kept.")));
+            T("Удаление продолжится в параметрах Windows.", "Uninstall continues in Windows Settings.") :
+            T("Эта копия LinkPicker, настройки и правила будут удалены.", "This copy of LinkPicker, its settings and rules will be deleted.")));
         if (!Packaged) body.Children.Add(Note(Installation.Exe));
         body.Children.Add(Note(T("Подключения к агентам будут отключены. Записи, изменённые вручную, сохранятся.",
             "Agents will be disconnected. Manually edited entries will be kept.")));

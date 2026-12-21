@@ -62,13 +62,7 @@ internal sealed partial class LinkPicker
         var root = new StackPanel { Width = Math.Min(386, Math.Max(220, SystemParameters.WorkArea.Width - 64)),
             Margin = new Thickness(22,16,22,14) };
         root.Children.Add(Header(this,null));
-        root.Children.Add(new Border { Background = border, Height = 1, Margin = new Thickness(0,0,0,16) });
+        root.Children.Add(new Border { Background = border, Height = 1 });
         return root;
-    }
-
-    private TextBlock Heading(string label)
-    {
-        return new TextBlock { Text = label, FontSize = 21, FontWeight = FontWeights.SemiBold,
-            TextWrapping = TextWrapping.Wrap, Foreground = text };
     }
 }

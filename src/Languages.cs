@@ -171,6 +171,7 @@ internal sealed partial class LinkPicker
                 Background = new ImageBrush(Flag(language.Code)) { Stretch = Stretch.UniformToFill },
                 BorderThickness = new Thickness(2), FocusVisualStyle = null };
             AutomationProperties.SetName(cell,language.Name);
+            HoverHint(cell);
             AutomationProperties.SetHelpText(cell, selected ? T("Выбрано","Selected") : name);
             var caption = new TextBlock { Text = name, Foreground = Brushes.White, FontWeight = FontWeights.Bold, FontSize = 12,
                 VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,

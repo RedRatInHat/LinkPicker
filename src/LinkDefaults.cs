@@ -67,28 +67,33 @@ internal sealed partial class LinkPicker
     // tab, focus and unsaved draft while the user is in Windows Settings.
     private Action DefaultCard(Window window, StackPanel list)
     {
-        var panel=new StackPanel();
+        var panel=new DockPanel();
         var card=Card(panel);
         card.Name="DefaultCard";
         list.Children.Add(card);
         var caption=FieldLabel("");
         caption.Name="DefaultStatus";
+        caption.Margin=new Thickness(0,0,8,0);
         caption.TextWrapping=TextWrapping.Wrap;
-        panel.Children.Add(caption);
+        caption.VerticalAlignment=VerticalAlignment.Center;
         var open=SmallButton("WindowsSettings",T("Открыть настройки Windows","Open Windows Settings"),
             delegate { OpenDefaults(window); });
-        open.HorizontalAlignment=HorizontalAlignment.Left;
+        DockPanel.SetDock(open,Dock.Right);
         panel.Children.Add(open);
+        panel.Children.Add(caption);
         Action refresh=delegate {
             var state=CheckDefaults();
             bool hidden=state==LinkDefaults.Both || state==LinkDefaults.Unregistered;
             card.Visibility=hidden ? Visibility.Collapsed : Visibility.Visible;
             if (hidden) { caption.Text=""; return; }
-            caption.Text=state==LinkDefaults.Unknown ? T("Выбор браузера для ссылок","Choose where links open") :
+            string hint=state==LinkDefaults.Unknown ? T("Выбор браузера для ссылок","Choose where links open") :
                 state==LinkDefaults.Http ? T("Выберите LinkPicker для HTTPS.","Choose LinkPicker for HTTPS.") :
                 state==LinkDefaults.Https ? T("Выберите LinkPicker для HTTP.","Choose LinkPicker for HTTP.") :
                 T("Выберите LinkPicker для HTTP и HTTPS.","Choose LinkPicker for HTTP and HTTPS.");
-            if (Installation.Portable) caption.Text=caption.Text.Replace("LinkPicker",Installation.PortableName);
+            HoverHint(open,Installation.Portable ? hint.Replace("LinkPicker",Installation.PortableName) : hint);
+            caption.Text=state==LinkDefaults.Unknown ? T("Выбор браузера для ссылок","Choose where links open") :
+                T("Не назначено","Not set") + "  ·  " +
+                (state==LinkDefaults.Http ? "HTTPS" : state==LinkDefaults.Https ? "HTTP" : "HTTP, HTTPS");
         };
         EventHandler update=delegate { refresh(); };
         refresh();

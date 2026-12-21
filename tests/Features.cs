@@ -148,6 +148,28 @@ internal static partial class Checks
         longPicker.Close();
     }
 
+    static IEnumerable<FrameworkElement> VisibleContent(DependencyObject root)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<FrameworkElement>())
+        {
+            if (child.Visibility!=Visibility.Visible) continue;
+            yield return child;
+            foreach (var nested in VisibleContent(child)) yield return nested;
+        }
+    }
+
+    static void CheckHint(Window window,string name,string expected=null)
+    {
+        var target=Find<FrameworkElement>(window,name);
+        string tip=target.ToolTip as string;
+        Check(!String.IsNullOrWhiteSpace(tip) && (expected==null || tip.Contains(expected)) &&
+            ToolTipService.GetShowsToolTipOnKeyboardFocus(target)==false &&
+            ToolTipService.GetInitialShowDelay(target)>0 && ToolTipService.GetInitialShowDelay(target)<=500,
+            "hover only "+name+" "+Strings.Current.Code);
+        Check(!VisibleContent(window).OfType<TextBlock>().Any(x=>x.Text==tip || (tip.Contains(x.Text) && x.Text.Length>32)),
+            "no duplicate inline help for "+name+" "+Strings.Current.Code);
+    }
+
     static void SettingsUi(string temp, string output, Browser chrome, Browser plain)
     {
         string file = Path.Combine(temp, "editor.json");
@@ -172,11 +194,17 @@ internal static partial class Checks
             ToolTipService.GetShowsToolTipOnKeyboardFocus(Find<Button>(picker,"CopyLink")) == false, "copy hint on hover only");
         Check(Find<TextBox>(picker,"FullUrl").ContextMenu.Items.Count == 2, "styled address context menu");
         Check(picker.WindowStyle == WindowStyle.None && Find<Button>(picker,"CloseWindow") != null, "custom header");
+        Check(Find<Button>(picker,"FindProfile").Parent==Find<Button>(picker,"Settings").Parent &&
+            !VisibleContent(picker).OfType<TextBlock>().Any(x=>x.Text.Contains("Где открыть ссылку")),
+            "search shares title bar and picker opens directly on the link");
         Check(LinkPicker.PublisherUrl == "https://redratinhat.com/ru/" && Find<Image>(picker,"Publisher").Source != null, "localized publisher action");
         Captured(temp,delegate { picker.VisitPublisher(picker); },"--profile-directory=Profile 1","--","https://redratinhat.com/ru/");
         Check(Find<TextBox>(picker,"FullUrl").Text == link && !File.Exists(file), "RRH preserves original link and preferences");
         var draft = new Preferences();
         var editor = picker.SettingsWindow(draft, available);
+        CheckHint(editor,"ProfileName","исходное имя");
+        CheckHint(editor,"DragProfile");
+        CheckHint(editor,"VisibleProfile");
         Find<TextBox>(editor,"ProfileName").Text = "Дизайн";
         Click(editor,"MoveDown");
         Find<CheckBox>(editor,"VisibleProfile").IsChecked = false;
@@ -184,8 +212,18 @@ internal static partial class Checks
         if (!SystemParameters.HighContrast)
             Check(Find<Button>(editor,"Save").Background.ToString() == "#FFD90116", "primary action uses logo red");
         Click(editor, "RulesTab");
+        CheckHint(editor,"RulesTab","Shift");
+        CheckHint(editor,"NewRule","→");
+        CheckHint(editor,"TestRule","несохранённые");
+        RenderDialog(editor,Path.Combine(output,"rules-empty.png"));
         var form = picker.RuleEditor(editor,null,draft,draft.Choices(available));
+        CheckHint(form,"RuleSource","Telegram.exe");
+        CheckHint(form,"RuleAddress","example.org");
+        CheckHint(form,"PageOnly");
+        Find<TextBox>(form,"RuleAddress").Text = "example.org";
+        CheckHint(form,"Branch","поддоменов");
         Find<TextBox>(form, "RuleAddress").Text = "example.org/work";
+        CheckHint(form,"Branch","вложенные");
         Check(form.WindowStyle == WindowStyle.None && editor.WindowStyle == WindowStyle.None, "borderless dialogs");
         ((MenuItem)Find<Button>(form,"RuleTarget").ContextMenu.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Check(Find<CheckBox>(form,"Private").IsEnabled && Find<CheckBox>(form,"Private").IsChecked == false, "private switch off");
@@ -201,6 +239,7 @@ internal static partial class Checks
         ((MenuItem)Find<Button>(form,"RuleTarget").ContextMenu.Items[2]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Check(!Find<CheckBox>(form,"Private").IsEnabled && Find<CheckBox>(form,"Private").IsChecked == false, "private switch unavailable");
         RenderDialog(form,Path.Combine(output,"rule-disabled.png"));
+        CheckHint(form,"Private");
         ((MenuItem)Find<Button>(form,"RuleTarget").ContextMenu.Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Click(form,"Save");
         Check(draft.Routes[0].Private, "private mode restored after temporarily selecting incompatible browser");

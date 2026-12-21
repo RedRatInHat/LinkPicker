@@ -187,7 +187,7 @@ internal sealed partial class LinkPicker
         var rules = SmallButton("RulesTab", T("Правила", "Rules"), delegate { select(1); });
         var general = SmallButton("GeneralTab", T("Общие", "General"), delegate { select(2); });
         var agents = SmallButton("AgentsTab", T("Агенты","Agents"), delegate { select(3); });
-        agents.ToolTip=AgentTitle;
+        HoverHint(agents,AgentAccess);
         agents.Margin = new Thickness(6,0,0,0);
         profiles.Height = rules.Height = general.Height = agents.Height = 38;
         rules.Margin = new Thickness(6,0,6,0);
@@ -218,10 +218,8 @@ internal sealed partial class LinkPicker
     {
         TextBox filter;
         var search = SearchField("ProfileSearch", out filter);
-        search.Margin = new Thickness(0,4,5,0);
+        search.Margin = new Thickness(0,4,5,6);
         Above(page, search);
-        Above(page, Note(T("Тяните за точки слева, чтобы поменять порядок. Очистите поле имени для сброса.",
-            "Drag the dots to reorder profiles. Clear a name to restore the original.")));
         var list = ItemsPanel(page);
         Action<Destination> render = null;
         render = delegate(Destination moved) {
@@ -237,8 +235,8 @@ internal sealed partial class LinkPicker
                 };
                 row.Children.Add(DragHandle(list,item,moveTo));
                 var show = new CheckBox { Name = "VisibleProfile", IsChecked = !item.Entry.Hidden,
-                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0,0,10,0),
-                    ToolTip = T("Показывать в списке", "Show in picker") };
+                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0,0,10,0) };
+                HoverHint(show,T("Показывать в списке", "Show in picker"));
                 StyleSwitch(show);
                 AutomationProperties.SetName(show, T("Показывать ", "Show ") + item.Title);
                 show.Checked += delegate { item.Entry.Hidden = false; };
@@ -264,7 +262,7 @@ internal sealed partial class LinkPicker
                 name.MaxLength = 100;
                 name.Width = 155;
                 row.SizeChanged += delegate { name.Width = Math.Min(155, Math.Max(86, row.ActualWidth * .26)); };
-                name.ToolTip = T("Имя в LinkPicker", "Name in LinkPicker");
+                HoverHint(name,T("Очистите поле, чтобы вернуть исходное имя.", "Clear the field to restore the original name."));
                 name.TextChanged += delegate {
                     string alias = name.Text.Trim();
                     item.Entry.Alias = alias == "" || alias == item.Original ? null : alias;
@@ -290,7 +288,7 @@ internal sealed partial class LinkPicker
 
     private void RuleList(Window owner, DockPanel page, Preferences draft, List<Destination> options)
     {
-        var toolbar = new DockPanel { Margin = new Thickness(0,0,5,4) };
+        var toolbar = new DockPanel { Margin = new Thickness(0,4,5,4), LastChildFill = false };
         Above(page, toolbar);
         StackPanel list = null;
         Action render = null;
@@ -300,20 +298,25 @@ internal sealed partial class LinkPicker
             render();
         };
         var add = IconButton("NewRule", T("Добавить правило", "Add rule"), Plus, delegate { edit(null); });
+        HoverHint(add,T("Добавить правило", "Add rule") + Environment.NewLine +
+            T("Страница → раздел → сайт → все ссылки. При совпадении пути приоритет у приложения.",
+              "Page → section → site → all links. For equal paths, an app-specific rule wins."));
         add.Margin = new Thickness(12,0,0,0);
         DockPanel.SetDock(add,Dock.Right);
         toolbar.Children.Add(add);
         var test = IconButton("TestRule", T("Проверить ссылку", "Test a link"), SearchIcon,
             delegate { RuleTester(owner,draft,options).ShowDialog(); });
+        HoverHint(test,T("Проверить ссылку", "Test a link") + Environment.NewLine + TestHint);
         DockPanel.SetDock(test,Dock.Right);
         toolbar.Children.Add(test);
-        toolbar.Children.Add(Note(T("Страница → раздел → сайт → все ссылки. При равном пути важнее правило для приложения.",
-            "Page → section → site → all links. For equal paths, an app-specific rule wins.")));
+        var empty = Note(T("Нет правил", "No rules"));
+        empty.Margin = new Thickness(0);
+        empty.VerticalAlignment = VerticalAlignment.Center;
+        toolbar.Children.Add(empty);
         list = ItemsPanel(page);
         render = delegate {
             list.Children.Clear();
-            if (draft.Routes.Count == 0) list.Children.Add(Note(T("Правил пока нет. При открытии ссылки появится выбор браузера.",
-                "No rules yet. LinkPicker will ask each time.")));
+            empty.Visibility = draft.Routes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             foreach (Route rule in draft.Routes.OrderBy(r => r.Host).ThenBy(r => r.Path).ThenByDescending(r => r.Exact).ThenBy(r => r.Source))
             {
                 var row = new DockPanel();
@@ -351,7 +354,7 @@ internal sealed partial class LinkPicker
 
     internal Window RuleEditor(Window owner, Route current, Preferences draft, List<Destination> options)
     {
-        var window = Dialog(owner, current == null ? T("Новое правило", "New rule") : T("Изменить правило", "Edit rule"), 540, 658);
+        var window = Dialog(owner, current == null ? T("Новое правило", "New rule") : T("Изменить правило", "Edit rule"), 540, 610);
         var panel = new StackPanel();
         var source = SourceField(panel, current == null ? null : current.Source, draft, false);
         var addressPanel = new StackPanel();
@@ -370,12 +373,12 @@ internal sealed partial class LinkPicker
         path.Background = tile;
         path.Height = 38;
         path.FontFamily = new FontFamily("Consolas");
-        path.ToolTip = T("Адрес без параметров и фрагмента. Поддомены задаются отдельно.",
-            "Use an address without a query or fragment. Subdomains are separate.");
+        HoverHint(path,"example.org/work" + Environment.NewLine +
+            T("Без параметров и #. Поддомены задаются отдельно.",
+              "Use an address without a query or fragment. Subdomains are separate."));
         addressPanel.Children.Add(path);
-        var modes = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Rows = 1, Margin = new Thickness(0,12,0,0) };
+        var modes = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Rows = 1, Margin = new Thickness(0,10,0,12) };
         bool exact = current != null && current.Exact;
-        var hint = Note("");
         Button branch = null, page = null;
         Func<bool> allLinks = () => appWide.IsChecked == true && SourceApp.Normalize(source.Text) != null;
         Action describe = delegate {
@@ -387,20 +390,17 @@ internal sealed partial class LinkPicker
             AutomationProperties.SetName(branch, ((TextBlock)branch.Content).Text);
             SegmentState(branch, !exact);
             SegmentState(page, exact);
-            hint.Text = rule == null ? T("Например, example.org/work", "Example: example.org/work") :
-                exact ? T("Только этот путь. Параметры и фрагмент могут отличаться.", "Only this path. Query strings and fragments may vary.") :
-                site ? T("Все страницы этого сайта без поддоменов.", "All pages on this host, excluding subdomains.") :
-                    T("Этот раздел и все вложенные страницы.", "This section and all pages under it.");
+            HoverHint(branch,site ? T("Все страницы сайта без поддоменов.", "All pages on this host, excluding subdomains.") :
+                T("Раздел и все вложенные страницы.", "This section and all pages under it."));
         };
         branch = SmallButton("Branch", "", delegate { exact = false; describe(); });
         page = SmallButton("PageOnly", T("Только страница", "Page only"), delegate { exact = true; describe(); });
+        HoverHint(page,T("Только этот путь. Параметры и # могут отличаться.", "Only this path. Query strings and fragments may vary."));
         branch.Height = page.Height = 36;
         page.Margin = new Thickness(6,0,0,0);
         modes.Children.Add(branch);
         modes.Children.Add(page);
         addressPanel.Children.Add(modes);
-        hint.Margin = new Thickness(0,6,0,10);
-        addressPanel.Children.Add(hint);
         path.TextChanged += delegate { describe(); };
         source.TextChanged += delegate { describe(); };
         appWide.Checked += delegate { describe(); };
@@ -462,7 +462,12 @@ internal sealed partial class LinkPicker
             refreshing = false;
             allowNormal.Visibility = !askOnly && privateWanted && selected != null && !priv.IsEnabled ?
                 Visibility.Visible : Visibility.Collapsed;
-            priv.ToolTip = priv.IsEnabled ? null : T("Для этого браузера команда инкогнито недоступна.", "Private mode is unavailable for this browser.");
+            if (priv.IsEnabled)
+            {
+                priv.ToolTip = null;
+                priv.ClearValue(AutomationProperties.HelpTextProperty);
+            }
+            else HoverHint(priv,T("Для этого браузера команда инкогнито недоступна.", "Private mode is unavailable for this browser."));
             ToolTipService.SetShowOnDisabled(priv,true);
             targets.IsEnabled = visible.Count > 0;
             warn(!askOnly && visible.Count == 0 ? T("Сначала включите профиль в настройках.", "Show a profile in Settings first.") :
@@ -486,7 +491,6 @@ internal sealed partial class LinkPicker
             }
         };
         targets.ContextMenu.Opened += delegate { populate(); };
-        targets.ToolTip = T("Выберите профиль", "Choose a profile");
         populate();
         update();
         profilePanel.Children.Add(FieldLabel(T("Браузер и профиль", "Browser and profile")));

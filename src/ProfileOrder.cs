@@ -35,6 +35,7 @@ internal sealed partial class LinkPicker
         var grip = new Thumb { Name = "DragProfile", Cursor = Cursors.SizeNS, Width = 25,
             Margin = new Thickness(-6,0,6,0), ToolTip = label, Tag = Symbol(DragIcon, muted, 21),
             Focusable = false, Template = new ControlTemplate(typeof(Thumb)) { VisualTree = face } };
+        HoverHint(grip);
         AutomationProperties.SetName(grip, label);
         Border current = null;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };

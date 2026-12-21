@@ -155,11 +155,16 @@ internal static partial class Checks
         var tester = picker.RuleTester(picker,prefs,options);
         var result = Find<TextBlock>(tester,"TestResult");
         var why = Find<TextBlock>(tester,"TestReason");
+        CheckHint(tester,"TestUrl","несохранённые");
+        CheckHint(tester,"RuleSource","Telegram.exe");
+        CheckHint(tester,"TestReason","Параметры");
         var sim = Find<TextBox>(tester,"RuleSource");
         Check(sim.Text == "telegram.exe" && result.Text.Contains("Личный") && result.Text.Contains("Инкогнито") &&
             why.Text.Contains("Telegram"), "tester uses detected source, draft and private mode");
         RenderDialog(tester,Path.Combine(output,"tester.png"));
         sim.Clear();
+        Check(why.ToolTip==null && String.IsNullOrEmpty(AutomationProperties.GetHelpText(why)),
+            "no stale rule explanation for a new check");
         Check(result.Text == "Откроется окно выбора" && why.Text.Contains("Правила не применяются"),
             "tester explains unknown caller even for a matching address");
         sim.Text = "Discord.exe";
@@ -171,6 +176,9 @@ internal static partial class Checks
         Check(why.Text.Contains("нет подходящего"), "tester no match");
         Find<TextBox>(tester,"TestUrl").Text = "file:///C:/test";
         Check(result.Text == "Введите адрес", "tester rejects non-web input");
+        Find<TextBox>(tester,"TestUrl").Clear();
+        Check(result.Text=="" && why.Text=="" && !VisibleContent(tester).Contains(result),
+            "no empty-state instructions before entering a link");
         tester.Close();
         var form = picker.RuleEditor(picker,null,prefs,options);
         var field = Find<TextBox>(form,"RuleSource");
@@ -240,6 +248,7 @@ internal static partial class Checks
         var picker = new LinkPicker(work.AbsoluteUri,work,other,true,null,"slack",imported);
         Check(!picker.TryAutoOpen(), "pending import prompts");
         var dialog = picker.ImportReview(picker,imported,candidates,choices);
+        CheckHint(dialog,"ImportTarget");
         RenderDialog(dialog,Path.Combine(output,"review-profiles.png"));
         Click(dialog,"Cancel");
         Check(dialog.Tag == null && imported.Entries.Count == 0, "cancel review leaves profiles alone");

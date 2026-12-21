@@ -90,7 +90,7 @@ internal sealed partial class LinkPicker
         style.Setters.Add(new Setter(Control.BorderBrushProperty, border));
         style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(10,6,10,6)));
         style.Setters.Add(new Setter(Control.FontSizeProperty, 13.0));
-        style.Setters.Add(new Setter(FrameworkElement.MaxWidthProperty, 600.0));
+        style.Setters.Add(new Setter(FrameworkElement.MaxWidthProperty, 380.0));
         return style;
     }
 
@@ -121,6 +121,7 @@ internal sealed partial class LinkPicker
             if (!e.IsRepeat) VisitPublisher(window);
         };
         mark.Name = "Publisher";
+        HoverHint(mark);
         var stamp = new Border { Child = mark, Margin = new Thickness(14,0,0,0), CornerRadius = new CornerRadius(5),
             Background = dark ? Brushes.Transparent : Paint("#101318", "#101318", SystemColors.WindowBrush) };
         DockPanel.SetDock(stamp,Dock.Right);
@@ -145,6 +146,12 @@ internal sealed partial class LinkPicker
             var languages = LanguageButton(changeLanguage);
             DockPanel.SetDock(languages, Dock.Right);
             head.Children.Add(languages);
+        }
+        if (window == this)
+        {
+            var search = SearchButton();
+            DockPanel.SetDock(search,Dock.Right);
+            head.Children.Add(search);
         }
         var wordmark = new TextBlock { FontSize = title == null ? 23 : 19, FontWeight = FontWeights.Bold,
             VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };

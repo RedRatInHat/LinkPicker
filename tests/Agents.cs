@@ -69,6 +69,9 @@ internal static partial class Checks
         Check(File.ReadAllText(clients[2].FilePath).Contains("// preserve comments"),"JSONC comments preserved");
         Check(File.ReadAllBytes(clients[2].FilePath)[0]==239,"retains BOM");
         RenderDialog(firstWindow,Path.Combine(output,"agents-notice.png"));
+        CheckHint(firstWindow,"UndoAgents","Codex");
+        CheckHint(firstWindow,"Connect_test0",clients[0].FilePath);
+        CheckHint(firstWindow,"DisconnectAgents");
         var win=firstWindow;
         Check(Find<TextBlock>(win,"AgentState_test0").Text==Strings.T("Зарегистрировано","Registered"),
             "configured is distinct from a negotiated session");
@@ -78,6 +81,9 @@ internal static partial class Checks
         Find<CheckBox>(win,"NearCursor").IsChecked=true;
         Click(win,"AgentsTab");
         Click(win,"UndoAgents");
+        CheckHint(win,"AgentsTab","MCP");
+        Check(!VisibleContent(win).OfType<TextBlock>().Any(x=>x.Text.Contains("MCP") || x.Text.Contains("перезапуск")),
+            "no persistent agent instructions once the notice is dismissed");
         RenderDialog(win,Path.Combine(output,"agents.png"));
         Click(win,"GeneralTab");
         Check(Find<CheckBox>(win,"NearCursor").IsChecked==true,"undo leaves unsaved preferences alone");

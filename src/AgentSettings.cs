@@ -11,7 +11,10 @@ internal sealed partial class LinkPicker
     internal AgentLinks Connections { get; set; }
     private AgentLinks.Change welcome;
     private bool connectionError;
-    private string AgentTitle { get { return T("Подключение к агентам","Agent connections"); } }
+    private static string AgentAccess { get { return T("Через MCP агенты могут читать ссылки, выбирать профиль и менять настройки LinkPicker.",
+        "Via MCP, agents can read links, choose profiles and change LinkPicker settings."); } }
+    private static string AgentTiming { get { return T("Изменения действуют сразу. Иногда нужен перезапуск клиента.",
+        "Changes apply immediately. You may need to restart the client."); } }
     private string AgentError { get { return T("Не удалось обновить подключения. Проверьте настройки агентов.",
         "Could not update connections. Check the agent settings."); } }
     private AgentLinks Links { get { return Connections ?? AgentLinks.Current.Value; } }
@@ -41,21 +44,10 @@ internal sealed partial class LinkPicker
         close.Width=close.Height=26;
         DockPanel.SetDock(close,Dock.Right);
         row.Children.Add(close);
-        var heading=FieldLabel(AgentTitle);
+        var heading=FieldLabel(T("Подключение к агентам","Agent connections"));
         heading.VerticalAlignment=VerticalAlignment.Center;
-        heading.Margin=new Thickness(0);
-        row.Children.Add(heading);
-        panel.Children.Add(row);
-        if (connectionError) panel.Children.Add(Note(AgentError));
-        if (welcome!=null && welcome.Added.Count!=0)
-        {
-            string names=String.Join(", ",welcome.Added.Select(a=>Links.Clients.Single(c=>c.Id==a.Id).Title));
-            panel.Children.Add(Note(T("Зарегистрировано","Registered")+" · "+names));
-            panel.Children.Add(Note(T("Через MCP агенты могут читать ссылки, выбирать профиль и менять настройки LinkPicker.",
-                "Via MCP, agents can read links, choose profiles and change LinkPicker settings.")));
-        }
-        if (welcome!=null && welcome.Skipped.Count!=0)
-            panel.Children.Add(Note(T("Пропущены","Skipped")+" · "+String.Join(", ",welcome.Skipped)));
+        heading.Margin=new Thickness(0,0,8,0);
+        heading.TextWrapping=TextWrapping.Wrap;
         if (welcome!=null && welcome.Added.Count!=0)
         {
             var undo=SmallButton("UndoAgents",T("Отменить","Undo"),delegate {
@@ -67,9 +59,19 @@ internal sealed partial class LinkPicker
                 catch (Exception) { connectionError=true; }
                 render();
             });
-            undo.HorizontalAlignment=HorizontalAlignment.Left;
-            panel.Children.Add(undo);
+            undo.Margin=new Thickness(0,0,8,0);
+            DockPanel.SetDock(undo,Dock.Right);
+            row.Children.Add(undo);
+            heading.Text=T("Зарегистрировано","Registered")+"  ·  "+welcome.Added.Count;
+            HoverHint(undo,T("Отменить","Undo")+"  ·  "+String.Join(", ",welcome.Added.Select(a=>Links.Clients.Single(c=>c.Id==a.Id).Title)));
         }
+        row.Children.Add(heading);
+        panel.Children.Add(row);
+        if (connectionError) panel.Children.Add(Note(AgentError));
+        if (welcome!=null && welcome.Added.Count!=0)
+            panel.Children.Add(Note(AgentAccess));
+        if (welcome!=null && welcome.Skipped.Count!=0)
+            panel.Children.Add(Note(T("Пропущены","Skipped")+" · "+String.Join(", ",welcome.Skipped)));
         root.Children.Add(Card(panel));
     }
 
@@ -97,14 +99,6 @@ internal sealed partial class LinkPicker
         render=delegate {
             list.Children.Clear();
             if (HasAgentNotice) AgentBanner(list,render);
-            else
-            {
-                list.Children.Add(FieldLabel(AgentTitle));
-                list.Children.Add(Note(T("Через MCP агенты могут читать ссылки, выбирать профиль и менять настройки LinkPicker.",
-                    "Via MCP, agents can read links, choose profiles and change LinkPicker settings.")));
-            }
-            list.Children.Add(Note(T("Изменения применяются сразу. Может потребоваться перезапуск клиента.",
-                "Changes apply immediately. You may need to restart the client.")));
             try
             {
                 var state=Links.Load();
@@ -123,9 +117,13 @@ internal sealed partial class LinkPicker
                             new AgentBinding{Token=Guid.NewGuid().ToString("N")},true)==null;
                     }
                     catch (Exception) { conflict=true; }
-                    var content=new StackPanel();
+                    var content=new Grid();
+                    content.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(1,GridUnitType.Star) });
+                    content.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(1,GridUnitType.Star) });
                     var title=FieldLabel(client.Title);
-                    title.Margin=new Thickness(0);
+                    title.Margin=new Thickness(0,0,6,0);
+                    title.TextWrapping=TextWrapping.Wrap;
+                    title.VerticalAlignment=VerticalAlignment.Center;
                     content.Children.Add(title);
                     string note=binding!=null && binding.Revoked ? AgentError :
                         conflict ? T("Настроено отдельно или файл недоступен","Managed separately or file unavailable") :
@@ -133,11 +131,16 @@ internal sealed partial class LinkPicker
                         T("Зарегистрировано","Registered") : T("Отключено","Disconnected");
                     var label=Note(note);
                     label.Name="AgentState_"+client.Id;
-                    label.Margin=new Thickness(0,2,0,0);
+                    label.Margin=new Thickness(0,0,6,0);
+                    label.TextAlignment=TextAlignment.Right;
+                    label.VerticalAlignment=VerticalAlignment.Center;
+                    Grid.SetColumn(label,1);
                     content.Children.Add(label);
-                    var toggle=new CheckBox {Name="Connect_"+client.Id,Content=content,IsChecked=enabled || (binding!=null && conflict),MinHeight=38,
-                        IsEnabled=binding!=null || (!conflict && client.Installed),ToolTip=client.FilePath,Foreground=text,
+                    var toggle=new CheckBox {Name="Connect_"+client.Id,Content=content,IsChecked=enabled || (binding!=null && conflict),MinHeight=26,
+                        IsEnabled=binding!=null || (!conflict && client.Installed),Foreground=text,
                         HorizontalContentAlignment=HorizontalAlignment.Stretch};
+                    HoverHint(toggle,AgentTiming + Environment.NewLine + client.FilePath);
+                    ToolTipService.SetShowOnDisabled(toggle,true);
                     AutomationProperties.SetName(toggle,client.Title+" · "+note);
                     if (enabled && client.Installed && !binding.Revoked) WatchConnection(client,binding,toggle,label);
                     StyleSwitch(toggle);
@@ -154,7 +157,6 @@ internal sealed partial class LinkPicker
                     list.Children.Add(Card(toggle));
                 }
                 if (count==0) list.Children.Add(Note(T("Поддерживаемые клиенты не найдены.","No supported clients found.")));
-                var controls=new WrapPanel {Margin=new Thickness(0,8,0,0)};
                 var all=SmallButton("DisconnectAgents",T("Отключить все","Disconnect all"),delegate {
                     try
                     {
@@ -166,11 +168,12 @@ internal sealed partial class LinkPicker
                     render();
                 });
                 all.IsEnabled=state.Items.Count!=0;
-                controls.Children.Add(all);
-                list.Children.Add(controls);
-                list.Children.Add(status);
-                if (Packaged) list.Children.Add(Note(T("Перед удалением через Windows отключите агентов здесь.",
-                    "Disconnect agents here before uninstalling through Windows.")));
+                all.HorizontalAlignment=HorizontalAlignment.Left;
+                all.Margin=new Thickness(0,6,0,0);
+                HoverHint(all,Packaged ? T("Перед удалением через Windows отключите агентов здесь.",
+                    "Disconnect agents here before uninstalling through Windows.") : AgentTiming);
+                if (count>0) list.Children.Add(all);
+                if (!String.IsNullOrEmpty(status.Text)) list.Children.Add(status);
             }
             catch (Exception) { list.Children.Add(Note(AgentError)); }
         };

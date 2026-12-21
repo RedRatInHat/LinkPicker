@@ -9,7 +9,6 @@ internal sealed partial class LinkPicker
 {
     private TextBox pickerSearch;
     private Button searchButton;
-    private TextBlock searchHeading;
     private string SearchLabel { get { return T("Поиск браузера или профиля", "Search browsers or profiles"); } }
 
     private Grid SearchField(string id, out TextBox input)
@@ -33,24 +32,21 @@ internal sealed partial class LinkPicker
         return grid;
     }
 
-    private void PickerHeading(StackPanel root)
+    private Button SearchButton()
     {
-        var bar = new DockPanel();
-        searchHeading = Heading(T("Где открыть ссылку?", "Open link in"));
-        searchHeading.VerticalAlignment = VerticalAlignment.Center;
         searchButton = IconButton("FindProfile", SearchLabel, SearchIcon, delegate {
             if (SearchOpen) ClearSearch(); else BeginSearch();
         });
-        searchButton.Margin = new Thickness(8,0,0,0);
-        DockPanel.SetDock(searchButton,Dock.Right);
-        bar.Children.Add(searchButton);
-        var body = new Grid();
-        body.Children.Add(searchHeading);
+        searchButton.Margin = new Thickness(0,0,5,0);
+        return searchButton;
+    }
+
+    private void PickerSearchField(StackPanel root)
+    {
         var field = SearchField("PickerSearch", out pickerSearch);
-        body.Children.Add(field);
+        field.Margin = new Thickness(0,4,0,4);
         pickerSearch.TextChanged += delegate { if (destinations != null) FilterChoices(); };
-        bar.Children.Add(body);
-        root.Children.Add(bar);
+        root.Children.Add(field);
         ClearSearch();
         // Let normal text input use the current keyboard layout, including Cyrillic.
         PreviewTextInput -= SearchTyped;
@@ -71,9 +67,8 @@ internal sealed partial class LinkPicker
 
     private void BeginSearch()
     {
-        searchHeading.Visibility = Visibility.Collapsed;
         ((Grid)pickerSearch.Parent).Visibility = Visibility.Visible;
-        searchButton.Content = Symbol(Cross, text, 19);
+        SegmentState(searchButton,true);
         searchButton.ToolTip = T("Закрыть поиск", "Close search") + "   ·   Esc";
         AutomationProperties.SetName(searchButton, T("Закрыть поиск", "Close search"));
         AutomationProperties.SetAcceleratorKey(searchButton, "Esc");
@@ -86,8 +81,7 @@ internal sealed partial class LinkPicker
         if (pickerSearch.IsKeyboardFocused) searchButton.Focus();
         pickerSearch.Clear();
         ((Grid)pickerSearch.Parent).Visibility = Visibility.Collapsed;
-        searchHeading.Visibility = Visibility.Visible;
-        searchButton.Content = Symbol(SearchIcon, text, 19);
+        SegmentState(searchButton,false);
         searchButton.ToolTip = SearchLabel + "   ·   Ctrl+F";
         AutomationProperties.SetName(searchButton, SearchLabel);
         AutomationProperties.SetAcceleratorKey(searchButton, "Ctrl+F");

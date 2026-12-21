@@ -19,7 +19,7 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("LinkPicker")]
 [assembly: AssemblyCompany("Red Rat in Hat")]
 [assembly: AssemblyCopyright("Copyright 2026 Red Rat in Hat")]
-[assembly: AssemblyVersion("1.4.1.0")]
+[assembly: AssemblyVersion("1.4.2.0")]
 
 internal sealed partial class LinkPicker : Window
 {
@@ -138,8 +138,8 @@ internal sealed partial class LinkPicker : Window
         if (reset != null) reset.Stop();
         if (scroll.Parent is Panel) ((Panel)scroll.Parent).Children.Remove(scroll);
         var root = Frame();
-        PickerHeading(root);
         AddressBar(root);
+        PickerSearchField(root);
         scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         scroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
         ResizeChoices(38);
@@ -227,9 +227,9 @@ internal sealed partial class LinkPicker : Window
             if (!item.Entry.Hidden && item.Contains(query)) AddChoice(item);
         if (choices.Count == 0)
             rows.Children.Add(new TextBlock { Text = query.Length > 0 ?
-                T("Совпадений нет. Измените запрос.", "No results. Try another search.") : browsers.Count == 0 ?
-                T("Браузеры не найдены. Добавьте файл .exe.", "No browsers found. Add an .exe file.") :
-                T("Все профили скрыты. Включите их в настройках.", "All profiles are hidden. Show them in Settings."),
+                T("Совпадений нет.", "No matches.") : browsers.Count == 0 ?
+                T("Браузеры не найдены.", "No browsers found.") :
+                T("Все профили скрыты.", "All profiles are hidden."),
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,10,0,10) });
     }
 

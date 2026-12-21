@@ -8,10 +8,16 @@ using System.Windows.Media;
 
 internal sealed partial class LinkPicker
 {
-    private static void HoverHint(Button button)
+    private static void HoverHint(FrameworkElement target, string message = null)
     {
-        ToolTipService.SetInitialShowDelay(button, 300);
-        ToolTipService.SetShowsToolTipOnKeyboardFocus(button, false);
+        if (message != null)
+        {
+            target.ToolTip = message;
+            AutomationProperties.SetHelpText(target, message);
+        }
+        ToolTipService.SetInitialShowDelay(target, 350);
+        ToolTipService.SetShowDuration(target, 14000);
+        ToolTipService.SetShowsToolTipOnKeyboardFocus(target, false);
     }
 
     private void SegmentState(Button button, bool selected)

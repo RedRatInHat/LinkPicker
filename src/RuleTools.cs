@@ -8,6 +8,8 @@ using System.Windows.Media;
 internal sealed partial class LinkPicker
 {
     private static string AskLabel { get { return T("Всегда спрашивать", "Always ask"); } }
+    private static string TestHint { get { return T("Проверка учитывает несохранённые правки. Ссылка не откроется и не сохранится.",
+        "Includes unsaved edits. The link is never opened or stored."); } }
     private static string PendingLabel { get { return T("Выберите профиль в правилах", "Choose a profile in Rules"); } }
     private static string ProcessHint { get { return T("Введите имя без пути, например Telegram или Telegram.exe. Расширение .exe допускается один раз.",
         "Enter a name without a path, e.g. Telegram or Telegram.exe. Use the .exe extension only once."); } }
@@ -21,12 +23,13 @@ internal sealed partial class LinkPicker
     {
         string label = T("Приложение-источник", "Source app");
         panel.Children.Add(FieldLabel(label));
-        var row = new DockPanel();
+        var row = new DockPanel { Margin = new Thickness(0,0,0,12) };
         var field = Input("RuleSource", label, initial == null ? "" : initial + ".exe");
         field.Height = 36;
         field.Background = tile;
         field.MaxLength = 259;
-        field.ToolTip = T("Имя процесса, например Telegram.exe. Можно ввести своё.", "Process name, e.g. Telegram.exe. You can enter a custom name.");
+        HoverHint(field,T("Выберите приложение или введите имя процесса, например Telegram.exe.",
+            "Choose from the list or enter a process name, e.g. Telegram.exe."));
         Button select = null;
         select = IconButton("SourceMenu", T("Выбрать приложение", "Choose an app"), Down, delegate { select.ContextMenu.IsOpen = true; });
         select.Margin = new Thickness(6,0,0,0);
@@ -63,14 +66,12 @@ internal sealed partial class LinkPicker
         };
         menu.Opened += delegate { populate(); };
         populate();
-        panel.Children.Add(Note(T("Выберите из списка или введите имя процесса, например Telegram.exe.",
-            "Choose from the list or enter a process name, e.g. Telegram.exe.")));
         return field;
     }
 
     internal Window RuleTester(Window owner, Preferences draft, List<Destination> options)
     {
-        var window = Dialog(owner, T("Проверить ссылку", "Test a link"), 540, 485);
+        var window = Dialog(owner, T("Проверить ссылку", "Test a link"), 540, 380);
         var root = new DockPanel { Margin = new Thickness(20,16,20,16) };
         DialogHead(window,root);
         var panel = new StackPanel();
@@ -79,9 +80,9 @@ internal sealed partial class LinkPicker
         field.FontFamily = new FontFamily("Consolas");
         field.Height = 38;
         field.Background = tile;
+        field.Margin = new Thickness(0,0,0,12);
+        HoverHint(field,TestHint);
         panel.Children.Add(field);
-        panel.Children.Add(Note(T("Проверка учитывает несохранённые правки. Ссылка не открывается и не сохраняется.",
-            "Includes unsaved edits. The link is never opened or stored.")));
         var source = SourceField(panel, sourceApp, draft, true);
         var title = FieldLabel("");
         title.TextWrapping = TextWrapping.Wrap;
@@ -91,10 +92,15 @@ internal sealed partial class LinkPicker
         var body = new StackPanel();
         body.Children.Add(title);
         body.Children.Add(reason);
-        panel.Children.Add(Card(body));
+        var result = Card(body);
+        panel.Children.Add(result);
         Action preview = delegate {
             string process = SourceApp.Normalize(source.Text);
             string raw = field.Text.Trim();
+            reason.ToolTip = null;
+            reason.ClearValue(System.Windows.Automation.AutomationProperties.HelpTextProperty);
+            result.Visibility = raw.Length==0 ? Visibility.Collapsed : Visibility.Visible;
+            if (raw.Length==0) { title.Text=""; reason.Text=""; return; }
             if (!raw.Contains("://")) raw = "https://" + raw;
             Uri uri;
             if (process == null && !String.IsNullOrWhiteSpace(source.Text))
@@ -121,17 +127,15 @@ internal sealed partial class LinkPicker
                     T("Для этого адреса и источника нет подходящего правила.", "No rule matches this address and source.");
                 return;
             }
-            reason.Text = RuleCaption(rule) + Environment.NewLine +
-                (rule.Ask ? AskLabel : rule.PendingProfile != null ? PendingLabel : destination == null ?
-                    T("Профиль недоступен или скрыт. Другие правила не применяются.", "Unavailable or hidden destination. Other rules are skipped.") :
-                    rule.AllLinks ? T("Для приложения задано правило на все ссылки.", "An app rule covers all links.") :
-                    rule.Exact ? T("Совпал точный путь.", "Exact page matched.") :
-                    rule.Path == "/" ? T("Совпал сайт.", "Site matched.") :
-                    T("Совпал ближайший раздел.", "The most specific section matched."));
-            if (rule.Source != null && !rule.AllLinks)
-                reason.Text += T(" Учтён источник ссылки.", " The source app matched.");
-            if (uri.Query.Length > 0 || uri.Fragment.Length > 0)
-                reason.Text += T(" Параметры и # не учитываются.", " Query and fragment are ignored.");
+            string issue = rule.Ask ? AskLabel : rule.PendingProfile != null ? PendingLabel : destination == null ?
+                T("Профиль недоступен или скрыт. Другие правила не применяются.", "Unavailable or hidden destination. Other rules are skipped.") : null;
+            reason.Text = RuleCaption(rule) + (issue == null ? "" : Environment.NewLine + issue);
+            HoverHint(reason,(rule.AllLinks ? T("Все ссылки из приложения", "All links from this app") :
+                rule.Exact ? T("Совпал точный путь.", "Exact page matched.") :
+                rule.Path == "/" ? T("Совпал сайт.", "Site matched.") :
+                T("Совпал ближайший раздел.", "The most specific section matched.")) +
+                (rule.Source != null && !rule.AllLinks ? T(" Учтён источник ссылки.", " The source app matched.") : "") +
+                (uri.Query.Length > 0 || uri.Fragment.Length > 0 ? T(" Параметры и # не учитываются.", " Query and fragment are ignored.") : ""));
         };
         field.TextChanged += delegate { preview(); };
         source.TextChanged += delegate { preview(); };

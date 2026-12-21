@@ -17,16 +17,14 @@ internal sealed partial class LinkPicker
             IsChecked = draft.NearCursor, Foreground = text, FontSize = 14, Height = 30,
             HorizontalContentAlignment = HorizontalAlignment.Stretch };
         StyleSwitch(near);
+        HoverHint(near,T("Если выключить, окно откроется по центру экрана.",
+            "When off, the picker opens in the center of the screen."));
         near.Checked += delegate { draft.NearCursor = true; };
         near.Unchecked += delegate { draft.NearCursor = false; };
         list.Children.Add(Card(near));
-        list.Children.Add(Note(T("По умолчанию окно выбора открывается по центру экрана.",
-            "By default the picker opens in the center of the screen.")));
-        var title = FieldLabel(T("Перенос настроек", "Transfer settings"));
-        title.Margin = new Thickness(0,12,0,8);
-        list.Children.Add(title);
         var status = Note("");
         status.Name = "TransferStatus";
+        status.Visibility = Visibility.Collapsed;
         status.FontWeight = FontWeights.SemiBold;
         var bar = new DockPanel();
         const string filter = "LinkPicker (*.json)|*.json";
@@ -41,6 +39,7 @@ internal sealed partial class LinkPicker
                 status.Text = T("Настройки сохранены в файл ", "Settings exported to ") + Path.GetFileName(dialog.FileName);
             }
             catch (Exception) { status.Text = T("Не удалось записать файл. Выберите другое имя или папку.", "Could not write the file. Try another location."); }
+            status.Visibility = Visibility.Visible;
         });
         var import = IconButton("Import", T("Импорт настроек", "Import settings"), ImportIcon, delegate {
             var dialog = new OpenFileDialog { Filter = filter, CheckFileExists = true,
@@ -62,22 +61,23 @@ internal sealed partial class LinkPicker
                 near.IsChecked = draft.NearCursor;
                 int missing = draft.Routes.Count(r => !r.Ask && Preferences.Resolve(r, options) == null);
                 status.Text = T("Загружено правил — ", "Rules loaded — ") + draft.Routes.Count +
-                    T(". Правил с ручным выбором профиля — ", ". Rules that need a profile — ") + missing +
-                    T(". Проверьте вкладку «Правила» и сохраните изменения.", ". Check the Rules tab, then save.");
+                    (missing == 0 ? "" : T(". Без профиля — ", ". Rules that need a profile — ") + missing);
             }
             catch (Exception) { status.Text = T("Не удалось прочитать файл настроек LinkPicker.", "Could not read the LinkPicker settings file."); }
+            status.Visibility = Visibility.Visible;
         });
+        HoverHint(export,T("Экспорт настроек", "Export settings") + Environment.NewLine +
+            T("В JSON сохранятся правила, настройки профилей и локальные пути.",
+              "The JSON file includes rules, profile settings and local paths."));
+        HoverHint(import,T("Импорт настроек", "Import settings") + Environment.NewLine +
+            T("Настройки заменятся после сохранения. Выбирайте только проверенные файлы.",
+              "Imported settings replace your current settings only after you save. Use trusted files."));
         export.Margin = new Thickness(8,0,0,0);
         foreach (var b in new[] { export, import }) { DockPanel.SetDock(b, Dock.Right); bar.Children.Add(b); }
-        var description = Note(T("Импорт и экспорт JSON", "Import and export JSON"));
-        description.Foreground = text;
-        description.FontSize = 14;
+        var description = new TextBlock { Text=T("Перенос настроек", "Transfer settings") + "  ·  JSON",
+            FontSize=14, VerticalAlignment=VerticalAlignment.Center, TextWrapping=TextWrapping.Wrap };
         bar.Children.Add(description);
         list.Children.Add(Card(bar));
-        list.Children.Add(Note(T("В файл попадают правила, порядок, названия и видимость профилей, положение окна. Файл содержит локальные пути. Переносные браузеры добавьте отдельно.",
-            "Includes rules, profile order, names, visibility and picker placement. The file contains local paths. Add portable browsers separately.")));
-        list.Children.Add(Note(T("Импорт заменит текущие настройки только после сохранения. Открывайте файлы из доверенных источников.",
-            "Imported settings replace your current settings only after you save. Use trusted files.")));
         status.Foreground = text;
         list.Children.Add(status);
         InstallationControls(window,list,refreshDefaults);
@@ -88,8 +88,6 @@ internal sealed partial class LinkPicker
         var window = Dialog(owner, T("Сопоставить профили", "Match profiles"), 620, 550);
         var root = new DockPanel { Margin = new Thickness(20,16,20,16) };
         DialogHead(window,root);
-        Above(root,Note(T("Под каждым профилем из файла выберите его аналог на этом компьютере. Если пропустить профиль, его правила будут спрашивать, где открыть ссылку. Имя и видимость перенесутся только для выбранных профилей.",
-            "Choose a profile on this PC for each profile in the file. Skipped profiles will prompt you for a browser. Names and visibility transfer only for matched profiles.")));
         var selected = new Dictionary<Entry,Destination>();
         root.Children.Add(DialogActions(window,T("Применить", "Apply"),delegate {
             imported.BindImported(candidates,selected);
@@ -113,7 +111,9 @@ internal sealed partial class LinkPicker
                 if (item == null) selected.Remove(previous);
                 else selected[previous] = item;
                 caption.Text = item == null ? skip : item.LocalLabel;
-                match.ToolTip = caption.Text;
+                HoverHint(match,caption.Text + Environment.NewLine +
+                    T("Выберите профиль на этом ПК. Для пропущенных профилей браузер выбирается вручную.",
+                      "Match a local profile. Skipped profiles will prompt for a browser."));
                 AutomationProperties.SetName(match,label + " → " + caption.Text);
             };
             bind(null);
