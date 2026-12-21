@@ -207,6 +207,7 @@ internal static partial class Checks
                 Check(name == (culture == "en-US" ? "Open Windows Settings" : "Открыть настройки Windows"), "localized setup");
                 setup.Close();
             }
+            LanguageChecks(temp,output);
             Tests(temp,output);
             Console.WriteLine("Passed {0} checks",checks);
             return 0;

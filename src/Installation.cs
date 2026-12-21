@@ -1,0 +1,213 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Windows;
+using System.Windows.Controls;
+using Microsoft.Win32;
+using Path = System.IO.Path;
+
+internal static class Installation
+{
+    internal const string PortableName = "LinkPicker Portable";
+    internal const string PortableCap = @"Software\LinkPicker.Portable\Capabilities";
+    internal const string PortableProg = "LinkPicker.Portable.WebLink";
+    private const string Registered = @"Software\RegisteredApplications";
+    internal static readonly string Exe = Assembly.GetExecutingAssembly().Location;
+    internal static readonly bool Portable = String.Equals(Path.GetFileName(Exe),"LinkPicker.Portable.exe",StringComparison.OrdinalIgnoreCase);
+    internal static readonly string AppData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LinkPicker");
+    internal static readonly string InstalledPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","LinkPicker","LinkPicker.exe");
+    internal static string Prog { get { return Portable ? PortableProg : "LinkPicker.WebLink"; } }
+    internal static bool Installed { get { return String.Equals(Exe,InstalledPath,StringComparison.OrdinalIgnoreCase); } }
+    internal static bool DefaultHandler
+    {
+        get
+        {
+            foreach (string scheme in new[]{"http","https"})
+            {
+                string path = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\" + scheme + @"\UserChoice";
+                if (String.Equals(Registry.GetValue(path,"ProgId",null) as string, Prog, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+    }
+
+    [DllImport("shell32.dll")]
+    private static extern void SHChangeNotify(int action, uint flags, IntPtr a, IntPtr b);
+
+    internal static bool RegisteredHere(RegistryKey root, string exe)
+    {
+        using (var key = root.OpenSubKey(@"Software\Classes\" + PortableProg + @"\shell\open\command"))
+            return key != null && String.Equals(key.GetValue("") as string, "\"" + exe + "\" \"%1\"",StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void Value(RegistryKey root,string path,string name,string text)
+    {
+        using (var key = root.CreateSubKey(path)) key.SetValue(name,text,RegistryValueKind.String);
+    }
+
+    internal static void RegisterPortable(RegistryKey root, string exe, bool add)
+    {
+        string cls = @"Software\Classes\" + PortableProg;
+        bool own = RegisteredHere(root,exe);
+        using (var current = root.OpenSubKey(cls))
+        using (var capabilities = root.OpenSubKey(PortableCap))
+        using (var registered = root.OpenSubKey(Registered))
+        {
+            object target = registered == null ? null : registered.GetValue(PortableName);
+            if ((target != null && !Object.Equals(target,PortableCap)) ||
+                (!own && (current != null || capabilities != null || target != null))) throw new InvalidOperationException();
+        }
+        if (add)
+        {
+            string icon = "\"" + exe + "\",0";
+            Value(root,cls + @"\shell\open\command","","\"" + exe + "\" \"%1\"");
+            Value(root,cls,"",PortableName);
+            Value(root,cls,"URL Protocol","");
+            Value(root,cls + @"\DefaultIcon","",icon);
+            foreach (var key in new[]{cls + @"\Application",PortableCap})
+            {
+                Value(root,key,"ApplicationName",PortableName);
+                Value(root,key,"ApplicationIcon",icon);
+                Value(root,key,"ApplicationDescription",Strings.T("Выбор браузера для ссылок","Choose where links open"));
+            }
+            Value(root,PortableCap + @"\URLAssociations","http",PortableProg);
+            Value(root,PortableCap + @"\URLAssociations","https",PortableProg);
+            Value(root,Registered,PortableName,PortableCap);
+        }
+        else if (own)
+        {
+            using (var key = root.OpenSubKey(Registered,true))
+                if (key != null) key.DeleteValue(PortableName,false);
+            root.DeleteSubKeyTree(cls,false);
+            root.DeleteSubKeyTree(PortableCap,false);
+            using (var parent = root.OpenSubKey(@"Software\LinkPicker.Portable"))
+                if (parent == null || parent.ValueCount != 0 || parent.SubKeyCount != 0) return;
+            root.DeleteSubKey(@"Software\LinkPicker.Portable",false);
+        }
+    }
+
+    internal static void Toggle(bool register)
+    {
+        if (!Portable || (!register && DefaultHandler)) throw new InvalidOperationException();
+        RegisterPortable(Registry.CurrentUser,Exe,register);
+        SHChangeNotify(0x08000000,0,IntPtr.Zero,IntPtr.Zero);
+    }
+
+    internal static bool OtherWindows()
+    {
+        using (var me = Process.GetCurrentProcess())
+            foreach (var process in Process.GetProcessesByName(me.ProcessName))
+                using (process) if (process.Id != me.Id && process.SessionId == me.SessionId) return true;
+        return false;
+    }
+
+    internal static void StartRemoval()
+    {
+        if ((!Portable && !Installed) || DefaultHandler || OtherWindows()) throw new InvalidOperationException();
+        var ps = Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe");
+        var info = new ProcessStartInfo(ps,"-NoLogo -NoProfile -NonInteractive -Command -") {
+            UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, WorkingDirectory = Environment.SystemDirectory,
+            CreateNoWindow = true
+        };
+        // The helper has no command-line uninstall mode and derives its target
+        // from the live parent process. No registry paths or scripts from settings.
+        info.EnvironmentVariables.Remove("PSModulePath");
+        info.EnvironmentVariables["LP_REMOVE_PID"] = Process.GetCurrentProcess().Id.ToString();
+        info.EnvironmentVariables["LP_REMOVE_ERROR"] = Strings.T("Не удалось начать удаление. Проверьте папку приложения.","Uninstall could not start. Check the app folder.");
+        foreach (var name in new[]{"LICENSE","NOTICE","PRIVACY.md"})
+            using (var doc = Assembly.GetExecutingAssembly().GetManifestResourceStream("Docs." + name))
+            using (var sha = SHA256.Create())
+                info.EnvironmentVariables["LP_" + Path.GetFileNameWithoutExtension(name)] = BitConverter.ToString(sha.ComputeHash(doc)).Replace("-","");
+        using (var sha = SHA256.Create())
+        using (var stream = File.OpenRead(Exe))
+            info.EnvironmentVariables["LP_REMOVE_HASH"] = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","");
+        using (var script = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("Remove-LinkPicker.ps1")))
+        using (var child = Process.Start(info))
+        {
+            child.StandardInput.WriteLine(script.ReadToEnd().TrimEnd());
+            child.StandardInput.WriteLine();
+            child.StandardInput.Close();
+            var ready = child.StandardOutput.ReadLineAsync();
+            if (!ready.Wait(8000) || ready.Result != "READY") throw new IOException();
+        }
+    }
+}
+
+internal sealed partial class LinkPicker
+{
+    internal static bool Packaged
+    {
+        get { uint length = 0; return GetCurrentApplicationUserModelId(ref length,null) == 122 && length > 1; }
+    }
+
+    private static string RemoveLabel { get { return T("Удалить приложение","Uninstall app"); } }
+    private static string ChooseDefault { get { return T("Сначала назначьте другой браузер для HTTP и HTTPS, затем повторите попытку.","Choose another default for HTTP and HTTPS first, then try again."); } }
+
+    private void InstallationControls(Window window, StackPanel list)
+    {
+        if (Installation.Portable && !Packaged)
+        {
+            Button toggle = null;
+            Action refresh = delegate {
+                string label = Installation.RegisteredHere(Registry.CurrentUser,Installation.Exe) ?
+                    T("Убрать регистрацию","Remove registration") : T("Зарегистрировать в Windows","Register with Windows");
+                ((TextBlock)toggle.Content).Text = label;
+                System.Windows.Automation.AutomationProperties.SetName(toggle,label);
+            };
+            toggle = SmallButton("RegisterPortable","",delegate {
+                try
+                {
+                    bool register = !Installation.RegisteredHere(Registry.CurrentUser,Installation.Exe);
+                    if (!register && Installation.DefaultHandler) { MessageBox.Show(window,ChooseDefault,AppTitle); return; }
+                    Installation.Toggle(register);
+                    refresh();
+                }
+                catch (Exception) { MessageBox.Show(window,T("Не удалось изменить регистрацию. Проверьте, не зарегистрирована ли другая копия.","Registration failed. Check whether another copy is registered."),AppTitle); }
+            });
+            refresh();
+            list.Children.Add(Note(T("Используйте эту копию для HTTP и HTTPS без перемещения файлов. Браузер по умолчанию выбирается в Windows.","Use this copy for HTTP and HTTPS without moving it. Windows lets you choose the default.")));
+            list.Children.Add(toggle);
+        }
+        if (!Packaged && !Installation.Installed && !Installation.Portable) return;
+        var remove = SmallButton("Uninstall",RemoveLabel, delegate { ConfirmRemoval(window).ShowDialog(); });
+        remove.Margin = new Thickness(0,12,0,0);
+        remove.Height = 36;
+        remove.HorizontalAlignment = HorizontalAlignment.Left;
+        remove.Foreground = accent;
+        list.Children.Add(remove);
+    }
+
+    internal Window ConfirmRemoval(Window owner)
+    {
+        var dialog = Dialog(owner,T("Удалить LinkPicker?","Uninstall LinkPicker?"),520,350);
+        var root = new DockPanel { Margin = new Thickness(20,16,20,16) };
+        DialogHead(dialog,root);
+        var status = Note("");
+        var body = new StackPanel();
+        body.Children.Add(Note(Packaged ?
+            T("Откроется список установленных приложений Windows. Найдите LinkPicker и выберите «Удалить».","Windows will open Installed apps. Find LinkPicker and choose Uninstall.") :
+            T("Будут удалены эта копия LinkPicker, её настройки, правила и регистрация в Windows. Другие файлы и экспортированные настройки сохранятся.","This removes this copy of LinkPicker, its settings, saved rules and browser registration. Other files and exported settings are kept.")));
+        if (!Packaged) body.Children.Add(Note(Installation.Exe));
+        body.Children.Add(status);
+        root.Children.Add(DialogActions(dialog,RemoveLabel,delegate {
+            try
+            {
+                if (Packaged) { Process.Start(new ProcessStartInfo("ms-settings:appsfeatures") { UseShellExecute = true }); dialog.Close(); return; }
+                if (Installation.DefaultHandler) { status.Text = ChooseDefault; Process.Start(new ProcessStartInfo("ms-settings:defaultapps") {UseShellExecute=true}); return; }
+                if (Installation.OtherWindows()) { status.Text = T("Закройте остальные окна LinkPicker и повторите попытку.","Close other LinkPicker windows and try again."); return; }
+                Installation.StartRemoval();
+                dialog.Close();
+                owner.Close();
+                Close();
+            }
+            catch (Exception) { status.Text = T("Не удалось начать удаление. Проверьте папку приложения.","Uninstall could not start. Check the app folder."); }
+        }));
+        root.Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        dialog.Content = root;
+        return dialog;
+    }
+}

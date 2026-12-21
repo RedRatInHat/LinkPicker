@@ -79,6 +79,7 @@ internal sealed partial class LinkPicker
             "Imported settings replace your current settings only after you save. Use trusted files.")));
         status.Foreground = text;
         list.Children.Add(status);
+        InstallationControls(window,list);
     }
 
     internal Window ImportReview(Window owner, Preferences imported, List<Entry> candidates, List<Destination> local)

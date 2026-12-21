@@ -32,7 +32,7 @@ internal static class SourceApp
                 string name = Normalize(app.ProcessName);
                 switch (name)
                 {
-                    case "linkpicker": case "runtimebroker": case "applicationframehost":
+                    case "linkpicker": case "linkpicker.portable": case "runtimebroker": case "applicationframehost":
                     case "shellexperiencehost": case "dllhost": return null;
                     default: return name;
                 }

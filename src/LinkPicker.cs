@@ -89,6 +89,7 @@ internal sealed partial class LinkPicker : Window
         address = destination;
         settingsPath = path;
         prefs = loaded ?? (settingsPath == null ? new Preferences() : Preferences.Load(settingsPath));
+        if (prefs.Language != null) Strings.Use(prefs.Language);
         scheme = destination == null ? null : destination.Scheme;
         if (darkMode.HasValue && !SystemParameters.HighContrast) dark = darkMode.Value;
         Title = AppTitle;
@@ -111,9 +112,19 @@ internal sealed partial class LinkPicker : Window
         StyleWindow(this, false);
         ContentRendered += delegate { Activate(); };
         PreviewKeyDown += KeyHandler;
+        if (address != null && prefs.NearCursor) PickerPlacement.Attach(this);
+        Closed += delegate { if (reset != null) reset.Stop(); };
+        RenderPicker(initial);
+    }
+
+    private void RenderPicker(List<Browser> initial)
+    {
+        var savedScope = scope;
+        string search = SearchOpen ? pickerSearch.Text : null;
+        if (reset != null) reset.Stop();
+        if (scroll.Parent is Panel) ((Panel)scroll.Parent).Children.Remove(scroll);
         var root = Frame();
-        if (destination == null) { Setup(root); return; }
-        if (prefs.NearCursor) PickerPlacement.Attach(this);
+        if (address == null) { Setup(root); return; }
         PickerHeading(root);
         AddressBar(root);
         scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
@@ -125,6 +136,8 @@ internal sealed partial class LinkPicker : Window
         PickerFooter(root);
         Content = root;
         if (initial == null) Refresh(); else Fill(initial);
+        if (savedScope != null) SetScope(savedScope);
+        if (search != null) { BeginSearch(); pickerSearch.Text = search; }
     }
 
     private void Manage(Button owner)
@@ -365,6 +378,8 @@ internal sealed partial class LinkPicker : Window
     public static int Main(string[] args)
     {
         if (args.Length == 0) { new LinkPicker(null, null).ShowDialog(); return 0; }
+        var saved = Preferences.Load(Preferences.FilePath);
+        if (saved.Language != null) Strings.Use(saved.Language);
         Uri destination;
         if (!TryLink(args, out destination))
         {
@@ -373,7 +388,6 @@ internal sealed partial class LinkPicker : Window
         }
         string source = SourceApp.Foreground();
         bool showPicker = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
-        var saved = Preferences.Load(Preferences.FilePath);
         Route rule = showPicker ? null : saved.Match(destination, source);
         var available = Browsers.Find(destination.Scheme);
         bool automatic = rule != null && !rule.Ask;

@@ -174,7 +174,7 @@ internal static class Browsers
         {
             string path = Path.GetFullPath(input);
             string file = Path.GetFileName(path).ToLowerInvariant();
-            if (file == "linkpicker.exe" || file == "iexplore.exe" ||
+            if (file == "linkpicker.exe" || file == "linkpicker.portable.exe" || file == "iexplore.exe" ||
                 file.Equals(self, StringComparison.OrdinalIgnoreCase) || !File.Exists(path)) return null;
             return path;
         }
@@ -205,6 +205,7 @@ internal static class Browsers
     {
         try
         {
+            if (Installation.Portable) return ReadPortable();
             string[] paths = Registry.GetValue(@"HKEY_CURRENT_USER\" + RegistryPath, PortableValue, null) as string[];
             if (paths != null) return new List<string>(paths);
         }
@@ -214,18 +215,31 @@ internal static class Browsers
 
     internal static void ChangeExtra(string path, bool add)
     {
-        List<string> paths = Extras();
+        List<string> paths = Installation.Portable ? ReadPortable() : Extras();
         paths.RemoveAll(p => String.Equals(p, path, StringComparison.OrdinalIgnoreCase));
         if (add)
         {
             if (Executable(path) == null) throw new ArgumentException("Invalid browser");
             paths.Add(path);
         }
+        if (Installation.Portable)
+        {
+            string file = Path.Combine(Installation.AppData,"portable-browsers.txt");
+            if (paths.Count == 0) File.Delete(file);
+            else Preferences.WriteAtomic(file,String.Join(Environment.NewLine,paths));
+            return;
+        }
         using (RegistryKey key = Registry.CurrentUser.CreateSubKey(RegistryPath))
         {
             if (paths.Count == 0) key.DeleteValue(PortableValue, false);
             else key.SetValue(PortableValue, paths.ToArray(), RegistryValueKind.MultiString);
         }
+    }
+
+    private static List<string> ReadPortable()
+    {
+        string path = Path.Combine(Installation.AppData,"portable-browsers.txt");
+        return File.Exists(path) ? new List<string>(File.ReadAllLines(path)) : new List<string>();
     }
 
     // Also cover classic StartMenuInternet registrations that haven't yet

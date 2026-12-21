@@ -12,7 +12,7 @@ Search with Ctrl+F. Drag the dots in Profiles to reorder. In Rules, use the magn
 to test a URL or add an Always ask exception with the plus button. The General tab
 contains settings transfer and placement near the cursor.
 
-To uninstall, switch HTTP and HTTPS to another browser first. Then run .\Unregister.ps1.
+To uninstall, switch HTTP and HTTPS to another browser first. Open Settings > General > Uninstall app to remove data too, or run .\Unregister.ps1 to keep it.
 This is the unsigned GitHub edition. No administrator rights are needed.
 
 1. Распакуйте архив и закройте открытые окна LinkPicker.
@@ -27,7 +27,7 @@ Ctrl+F открывает поиск. Во вкладке «Профили» т�
 В «Правилах» лупа проверяет ссылку, а плюс позволяет добавить исключение
 «Всегда спрашивать». Перенос настроек и окно у курсора находятся в «Общих».
 
-Для удаления сначала назначьте другой браузер для HTTP и HTTPS, затем запустите .\Unregister.ps1.
+Для удаления сначала назначьте другой браузер для HTTP и HTTPS, затем нажмите Настройки > Общие > Удалить приложение. Скрипт .\Unregister.ps1 сохраняет настройки.
 Сборка с GitHub не подписана. Права администратора не нужны.
 
 https://github.com/RedRatInHat/LinkPicker

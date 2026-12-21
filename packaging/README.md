@@ -15,7 +15,7 @@ For a Store candidate, supply the values for this product from [Partner Center](
 .\packaging\Build-Archives.ps1 -IdentityName $name -Publisher $publisher -PublisherDisplayName $display -DisplayName $reservedName
 ```
 
-This tests the app, renders the listing artwork and builds the EXE once for both archives. It compares the EXE inside the MSIX with the portable EXE, checks the Store identity, verifies every ZIP entry and writes SHA-256 files in **dist**. Run the same script without arguments for preview archives. Rebuild both archives together after source edits. Upload only the **Store.msix** package to Partner Center.
+This tests the app, renders listing artwork for every language and builds one EXE for all three archives. It compares the EXE inside the MSIX with the desktop EXE, checks the Store identity, verifies every ZIP entry and writes SHA-256 files in **dist**. Run the same script without arguments for preview archives. Rebuild all archives together after source edits. Upload only the **Store.msix** package to Partner Center. The portable ZIP uses the same binary named LinkPicker.Portable.exe to select independent per-user settings and registration.
 
 The package declares HTTP and HTTPS using uap3:Protocol and requests runFullTrust for a normal WPF desktop process. The application opens Windows Settings on request. Only the user chooses the default browser. Do not run Register.ps1 or Unregister.ps1 for the MSIX edition.
 

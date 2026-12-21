@@ -53,14 +53,18 @@ internal sealed partial class LinkPicker
         root.Children.Add(bar);
         ClearSearch();
         // Let normal text input use the current keyboard layout, including Cyrillic.
-        PreviewTextInput += delegate(object sender, TextCompositionEventArgs e) {
-            if (pickerSearch.IsKeyboardFocused || fullUrl.IsKeyboardFocused || Keyboard.Modifiers.HasFlag(ModifierKeys.Control) ||
-                Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) || e.Text.Length == 0 || !Char.IsLetter(e.Text[0])) return;
-            e.Handled = true;
-            if (field.Visibility != Visibility.Visible) BeginSearch(); else pickerSearch.Focus();
-            pickerSearch.SelectedText = e.Text;
-            pickerSearch.CaretIndex = pickerSearch.Text.Length;
-        };
+        PreviewTextInput -= SearchTyped;
+        PreviewTextInput += SearchTyped;
+    }
+
+    private void SearchTyped(object sender, TextCompositionEventArgs e)
+    {
+        if (pickerSearch.IsKeyboardFocused || fullUrl.IsKeyboardFocused || Keyboard.Modifiers.HasFlag(ModifierKeys.Control) ||
+            Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) || e.Text.Length == 0 || !Char.IsLetter(e.Text[0])) return;
+        e.Handled = true;
+        if (!SearchOpen) BeginSearch(); else pickerSearch.Focus();
+        pickerSearch.SelectedText = e.Text;
+        pickerSearch.CaretIndex = pickerSearch.Text.Length;
     }
 
     private bool SearchOpen { get { return pickerSearch != null && ((Grid)pickerSearch.Parent).Visibility == Visibility.Visible; } }

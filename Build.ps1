@@ -11,13 +11,23 @@ $options = @(
     "/reference:$fw\WPF\WindowsBase.dll", "/reference:$fw\WPF\PresentationCore.dll",
     "/reference:$fw\WPF\PresentationFramework.dll", "/reference:$fw\WPF\UIAutomationTypes.dll",
     "/win32manifest:$src\LinkPicker.manifest", "/win32icon:$assets\LinkPicker.ico",
-    "/resource:$assets\rrh.png,RRH.png"
+    "/resource:$assets\rrh.png,RRH.png", "/resource:$PSScriptRoot\packaging\Remove-LinkPicker.ps1,Remove-LinkPicker.ps1"
 )
+foreach ($file in 'LICENSE','NOTICE','PRIVACY.md') {
+    $options += "/resource:$PSScriptRoot\$file,Docs.$file"
+}
+foreach ($resource in Get-ChildItem -LiteralPath "$assets\flags" -Filter '*.png' -File) {
+    $options += "/resource:$($resource.FullName),Flags.$($resource.Name)"
+}
+foreach ($resource in Get-ChildItem -LiteralPath "$PSScriptRoot\locales" -Filter '*.json' -File) {
+    $options += "/resource:$($resource.FullName),Locale.$($resource.Name)"
+}
 $sources = @(Get-ChildItem -LiteralPath $src -Filter '*.cs' -File | Sort-Object Name | ForEach-Object FullName)
 if ($TestOutput) {
     $sources += "$PSScriptRoot\tests\Checks.cs"
     $sources += "$PSScriptRoot\tests\Features.cs"
     $sources += "$PSScriptRoot\tests\Workflow.cs"
+    $sources += "$PSScriptRoot\tests\Languages.cs"
     if ($Artwork) { $sources += "$PSScriptRoot\tools\Artwork.cs" }
     $entry = if ($Artwork) { 'Artwork' } else { 'Checks' }
     $options += @('/target:exe', "/main:$entry", "/out:$TestOutput")

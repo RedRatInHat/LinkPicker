@@ -69,18 +69,25 @@ $portable = [ordered]@{}
 foreach ($file in 'LinkPicker.exe','LICENSE','NOTICE','PRIVACY.md','Register.ps1','START-HERE.txt','Unregister.ps1') {
     $portable[$file] = "$dist\portable\$file"
 }
+$standalone = [ordered]@{}
+$standalone['LinkPicker Portable/LinkPicker.Portable.exe'] = $exe
+foreach ($file in 'LICENSE','NOTICE','PRIVACY.md') {
+    $standalone["LinkPicker Portable/$file"] = "$dist\portable\$file"
+}
 $store = [ordered]@{}
 $store[$msix] = "$dist\$msix"
-foreach ($path in 'README.md','en-US/Listing.md','ru-RU/Listing.md') {
+$cultures = @($manifest.Package.Resources.Resource | ForEach-Object { $_.Language })
+foreach ($path in @('README.md') + @($cultures | ForEach-Object { "$_/Listing.md" })) {
     Copy-Item -LiteralPath "$PSScriptRoot\store\$path" -Destination "$dist\store\$path" -Force
     $store["store/$path"] = "$dist\store\$path"
 }
 $store['store/StoreTile.png'] = "$dist\store\StoreTile.png"
-foreach ($culture in 'en-US','ru-RU') {
+foreach ($culture in $cultures) {
     foreach ($file in '01-profiles.png','02-setup.png','picker.png','setup.png') {
         $store["store/$culture/$file"] = "$dist\store\$culture\$file"
     }
 }
 Write-VerifiedArchive "LinkPicker-$release-windows-x64.zip" $portable
+Write-VerifiedArchive "LinkPicker-$release-portable-x64.zip" $standalone
 $suffix = if ($variant -eq 'Store') { 'Store' } else { 'Store-Preview' }
 Write-VerifiedArchive "LinkPicker-$release-$suffix.zip" $store

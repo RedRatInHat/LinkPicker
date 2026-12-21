@@ -12,12 +12,6 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 
-internal static class Strings
-{
-    internal static bool Russian { get { return CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru"; } }
-    internal static string T(string ru, string en) { return Russian ? ru : en; }
-}
-
 internal sealed partial class LinkPicker
 {
     private static string T(string ru, string en) { return Strings.T(ru, en); }
@@ -35,6 +29,9 @@ internal sealed partial class LinkPicker
             if (GetCurrentApplicationUserModelId(ref size, id) == 0)
                 return page + "?registeredAUMID=" + Uri.EscapeDataString(id.ToString());
         }
+        if (Installation.Portable)
+            return Installation.RegisteredHere(Registry.CurrentUser,Installation.Exe) ?
+                page + "?registeredAppUser=" + Uri.EscapeDataString(Installation.PortableName) : page;
         foreach (string name in new[] { "LinkPicker", "Выбор браузера" })
         {
             string key = Registry.GetValue(@"HKEY_CURRENT_USER\Software\RegisteredApplications", name, null) as string;

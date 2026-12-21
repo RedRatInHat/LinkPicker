@@ -81,7 +81,13 @@ internal static class Artwork
             bold ? FontWeights.Bold : FontWeights.Normal,FontStretches.Normal);
         var text = new FormattedText(label, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
             font,size,color,1.0);
-        if (x + text.Width > (x < 1000 ? 1050 : 1870)) throw new Exception("Text overflow: "+label);
+        double limit = (x < 1000 ? 1050 : 1870) - x;
+        if (text.Width > limit)
+        {
+            double fitted = Math.Floor(size * limit / text.Width);
+            if (fitted < size * .72) throw new Exception("Text overflow: "+label);
+            text.SetFontSize(fitted);
+        }
         dc.DrawText(text, new Point(x,y));
     }
 
@@ -146,8 +152,9 @@ internal static class Artwork
     {
         destination = args[0];
         brand = args[1];
-        foreach (string culture in new[] { "en-US", "ru-RU" })
+        foreach (var language in Strings.Languages)
         {
+            string culture = language.Culture;
             var folder = Path.Combine(destination,culture);
             Directory.CreateDirectory(folder);
             Thread.CurrentThread.CurrentUICulture = new CultureInfo(culture);

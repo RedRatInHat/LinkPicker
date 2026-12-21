@@ -108,8 +108,28 @@ internal sealed partial class LinkPicker
     {
         var options = draft.Choices(available);
         var window = Dialog(this, T("Настройки", "Settings"), 674, 560);
+        var previous = System.Globalization.CultureInfo.CurrentUICulture;
+        window.Closed += delegate {
+            if (prefs != draft)
+                System.Threading.Thread.CurrentThread.CurrentUICulture = previous;
+            else if (System.Globalization.CultureInfo.CurrentUICulture.Name != previous.Name)
+                RenderPicker(browsers);
+        };
+        RenderSettings(window,draft,available,options,0);
+        return window;
+    }
+
+    private void RenderSettings(Window window, Preferences draft, List<Browser> available, List<Destination> options, int currentTab)
+    {
+        var title = T("Настройки", "Settings");
+        window.Title = title + "  ·  " + AppTitle;
+        AutomationProperties.SetName(window,title);
         var root = new DockPanel { Margin = new Thickness(20,18,20,16) };
-        DialogHead(window, root);
+        DialogHead(window, root, delegate(string code) {
+            draft.Language = code;
+            Strings.Use(code);
+            RenderSettings(window,draft,available,options,currentTab);
+        });
         var tabs = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Columns = 3 };
         DockPanel.SetDock(tabs, Dock.Top);
         root.Children.Add(tabs);
@@ -120,6 +140,7 @@ internal sealed partial class LinkPicker
         var page = new DockPanel { Margin = new Thickness(0,8,0,0) };
         root.Children.Add(page);
         Action<int> select = delegate(int index) {
+            currentTab = index;
             for (int i = 0; i < tabs.Children.Count; i++) SegmentState((Button)tabs.Children[i], i == index);
             page.Children.Clear();
             draft.SetOrder(options);
@@ -136,9 +157,8 @@ internal sealed partial class LinkPicker
         tabs.Children.Add(profiles);
         tabs.Children.Add(rules);
         tabs.Children.Add(general);
-        select(0);
+        select(currentTab);
         window.Content = root;
-        return window;
     }
 
     private static void Above(DockPanel panel, UIElement child)

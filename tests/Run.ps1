@@ -7,3 +7,4 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'test-group.sqlite') -Destinatio
 & (Join-Path $root 'Build.ps1') -TestOutput $checks
 & $checks
 if ($LASTEXITCODE -ne 0) { throw "LinkPicker tests failed ($LASTEXITCODE)" }
+& "$PSScriptRoot\Removal.ps1"

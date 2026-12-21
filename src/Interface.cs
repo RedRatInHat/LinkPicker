@@ -94,7 +94,7 @@ internal sealed partial class LinkPicker
         return style;
     }
 
-    private DockPanel Header(Window window, string title)
+    private DockPanel Header(Window window, string title, Action<string> changeLanguage = null)
     {
         var head = new DockPanel { LastChildFill = true, Margin = new Thickness(0,0,0,12), Background = Brushes.Transparent };
         head.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e) {
@@ -138,6 +138,13 @@ internal sealed partial class LinkPicker
             AutomationProperties.SetAcceleratorKey(settings, "Ctrl+,");
             DockPanel.SetDock(settings, Dock.Right);
             head.Children.Add(settings);
+            changeLanguage = SwitchLanguage;
+        }
+        if (changeLanguage != null)
+        {
+            var languages = LanguageButton(changeLanguage);
+            DockPanel.SetDock(languages, Dock.Right);
+            head.Children.Add(languages);
         }
         var wordmark = new TextBlock { FontSize = title == null ? 23 : 19, FontWeight = FontWeights.Bold,
             VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -149,9 +156,9 @@ internal sealed partial class LinkPicker
         return head;
     }
 
-    private void DialogHead(Window window, DockPanel root)
+    private void DialogHead(Window window, DockPanel root, Action<string> changeLanguage = null)
     {
-        Above(root, Header(window, AutomationProperties.GetName(window)));
+        Above(root, Header(window, AutomationProperties.GetName(window), changeLanguage));
         Above(root, new Border { Background = border, Height = 1, Margin = new Thickness(0,0,0,14) });
     }
 

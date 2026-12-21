@@ -17,6 +17,17 @@
   <Resources>
     <Resource Language="en-US" />
     <Resource Language="ru-RU" />
+    <Resource Language="de-DE" />
+    <Resource Language="es-MX" />
+    <Resource Language="fr-FR" />
+    <Resource Language="it-IT" />
+    <Resource Language="ja-JP" />
+    <Resource Language="ko-KR" />
+    <Resource Language="pl-PL" />
+    <Resource Language="pt-BR" />
+    <Resource Language="tr-TR" />
+    <Resource Language="zh-CN" />
+    <Resource Language="zh-TW" />
   </Resources>
   <Applications>
     <Application Id="LinkPicker" Executable="LinkPicker.exe" EntryPoint="Windows.FullTrustApplication">

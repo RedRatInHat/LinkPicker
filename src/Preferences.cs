@@ -160,11 +160,12 @@ internal sealed class Preferences
     [DataMember] internal List<Entry> Entries = new List<Entry>();
     [DataMember] internal List<Route> Routes = new List<Route>();
     [DataMember(EmitDefaultValue=false)] internal bool NearCursor;
+    [DataMember(EmitDefaultValue=false)] internal string Language;
     internal bool LoadFailed;
     private string snapshot;
     internal static string FilePath
     {
-        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LinkPicker", "settings.json"); }
+        get { return Path.Combine(Installation.AppData, Installation.Portable ? "portable.json" : "settings.json"); }
     }
 
     internal List<Destination> Choices(IEnumerable<Browser> browsers)
@@ -347,7 +348,7 @@ internal sealed class Preferences
         NearCursor = reviewed.NearCursor;
     }
 
-    private static void WriteAtomic(string path, string json)
+    internal static void WriteAtomic(string path, string json)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
         string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";

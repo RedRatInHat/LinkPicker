@@ -11,9 +11,9 @@ Open links from Windows apps in the browser and profile you want. Choose each ti
 
 ## Get started
 
-This guide covers the current source tree. Build from source to try features before release. Version 1.2 provides basic browser and profile selection.
+**[Download for Windows x64](https://github.com/RedRatInHat/LinkPicker/releases/latest)** · [Portable setup](#portable) · [13 languages](#languages)
 
-1. Download the Windows x64 archive from [GitHub Releases](https://github.com/RedRatInHat/LinkPicker/releases) or build it below. Extract the entire archive. The GitHub build is unsigned.
+1. Download the **windows-x64** ZIP from [GitHub Releases](https://github.com/RedRatInHat/LinkPicker/releases) or build it below. Extract the entire archive. The GitHub build is unsigned.
 2. Run **Register.ps1** from the extracted directory in PowerShell. This installs the chooser for your Windows user only. Close any open chooser windows before updating.
 3. Run **LinkPicker.exe** without arguments and select **Open Windows Settings**. Set HTTP and HTTPS to LinkPicker. You can also find it under **Settings → Apps → Default apps**.
 4. Click a link in an email or chat app that uses Windows defaults. Pick a row or press **1–9**. Use **↑ / ↓**, **Home**, **End** and **Enter** for longer lists. **Esc** cancels.
@@ -63,7 +63,21 @@ The down arrow opens a file for review. Match each imported profile to a profile
 - LinkPicker passes the original URL to the browser you select. It exits after each choice. No account, telemetry, browser extension or background service.
 - Links handled internally by a browser, embedded web view or app can skip the Windows default handler.
 
-To remove the unpackaged version, choose another default for HTTP and HTTPS, then run **Unregister.ps1**. Manually added browser paths and settings are preserved. For an MSIX installation, use Windows Apps settings instead.
+## Portable
+
+Extract **portable-x64.zip** to a writable folder and run **LinkPicker.Portable.exe**. No installer or admin rights are required. Open **Settings → General → Register with Windows** to list this copy as a browser. Select **LinkPicker Portable** for HTTP and HTTPS in Windows Settings. Before moving the folder, switch defaults and remove its registration.
+
+The EXE stays where you put it. Settings live in **%LOCALAPPDATA%\LinkPicker\portable.json**. Manually added browsers use **portable-browsers.txt** in that folder. Personal preferences stay on this PC. Use the export and import controls to move settings.
+
+## Languages
+
+Click the flag to the left of the gear for an immediate change, or preview a language in Settings and save or cancel. First launch uses the Windows display language when supported.
+
+English · Русский · Deutsch · Español (México) · Français · Italiano · 日本語 · 한국어 · Polski · Português (Brasil) · Türkçe · 简体中文 · 繁體中文
+
+## Uninstall
+
+Switch HTTP and HTTPS to another browser first. In the installed desktop or portable app, open **Settings → General → Uninstall app** and confirm. This removes that edition's EXE, settings and registration. It preserves unrelated files, exports and other editions. The older **Unregister.ps1** flow keeps settings. For MSIX the button opens the Windows installed apps list.
 
 ## Build and test
 

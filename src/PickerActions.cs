@@ -123,7 +123,6 @@ internal sealed partial class LinkPicker
             status.Visibility = Visibility.Collapsed;
             copyButton.Content = Symbol(CopySymbol, text, 19);
         };
-        Closed += delegate { reset.Stop(); };
     }
 
     private void Notice(string message)

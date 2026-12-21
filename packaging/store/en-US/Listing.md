@@ -14,7 +14,7 @@ Supported browsers with multiple detected profiles get a row for each profile. Y
 
 Open the work section of a site in one profile and the rest in another. Save a browser choice for a site, section or page. You can use a different profile for links from Telegram and set an Always ask exception for sensitive pages. Test a URL in Settings to see which rule wins. Hold Shift when opening a link to choose manually once.
 
-LinkPicker works locally, keeps no link history and exits after you choose. It supports English and Russian. The source code is available under the Apache License 2.0.
+LinkPicker works locally, keeps no link history and exits after you choose. Use the flag next to Settings to switch between 13 languages. The source code is available under the Apache License 2.0.
 
 Apps with embedded web views may handle links themselves. LinkPicker requires an installed web browser.
 
