@@ -21,6 +21,6 @@ Before submitting a release, review the [Microsoft Store checklist](https://lear
 
 ## Artwork
 
-Run **tools/Icons.ps1** to rebuild the Windows ICO and package PNGs from [the transparent LinkPicker logo](../assets/LinkPicker.png). If the master changes, check the square crop in **tools/Icons.cs** and review the smallest icon at 16 px.
+Run **tools/Icons.ps1** to rebuild the Windows ICO and package PNGs from [the transparent LinkPicker logo](../assets/LinkPicker.png). If the master changes, check the padding in **tools/Icons.cs** and review the smallest icon at 16 px.
 
 **tools/Artwork.ps1** draws the current chooser with sample labels and the icons of installed Chrome, Yandex Browser and Edge. It requires these three browsers. Review generated images before publishing. The scripts do not upload files.
