@@ -23,7 +23,7 @@ internal static class Icons
     internal static BitmapSource Render(int size)
     {
         var visual = new DrawingVisual();
-        var red = ColorOf("#F2142A");
+        var red = ColorOf(Palette.Red);
         var white = ColorOf("#F7F3ED");
         using (var g = visual.RenderOpen())
         {

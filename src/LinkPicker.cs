@@ -26,7 +26,7 @@ internal sealed partial class LinkPicker : Window
     private readonly List<Button> choices = new List<Button>();
     private readonly bool dark = !SystemParameters.HighContrast &&
         (int)Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) == 0;
-    private readonly Brush text, muted, tile, hover, active, border, accent;
+    private readonly Brush text, muted, tile, hover, active, border, accent, primaryFill;
     private readonly string url, scheme;
     private readonly StackPanel rows = new StackPanel();
     private readonly ScrollViewer scroll = new ScrollViewer();
@@ -59,11 +59,6 @@ internal sealed partial class LinkPicker : Window
         catch (UriFormatException) { return false; }
     }
 
-    private static string DisplayOrigin(Uri uri)
-    {
-        return uri.Scheme + "://" + Route.Authority(uri);
-    }
-
     private static ImageSource AppIcon(string path)
     {
         try
@@ -92,7 +87,6 @@ internal sealed partial class LinkPicker : Window
         if (darkMode.HasValue && !SystemParameters.HighContrast) dark = darkMode.Value;
         Title = AppTitle;
         FontFamily = new FontFamily("Segoe UI");
-        ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         SizeToContent = SizeToContent.WidthAndHeight;
         UseLayoutRounding = true;
@@ -102,15 +96,13 @@ internal sealed partial class LinkPicker : Window
         text = Paint("#F1ECE1", "#101318", SystemColors.WindowTextBrush);
         muted = Paint("#B8C2CC", "#495361", SystemColors.WindowTextBrush);
         tile = Paint("#101318", "#FFFFFF", SystemColors.ControlBrush);
-        hover = Paint("#1F1A21", "#FFF0F0", SystemColors.ControlBrush);
-        active = Paint("#38151C", "#FBE1E2", SystemColors.ControlBrush);
+        hover = Paint("#1B1F25", "#F8F7F5", SystemColors.ControlBrush);
+        active = Paint("#20242B", "#ECE9E5", SystemColors.ControlBrush);
         border = Paint("#343941", "#D7D1CB", SystemColors.ControlTextBrush);
-        accent = Paint("#FF4051", "#C80A1B", SystemColors.HotTrackBrush);
+        accent = Paint(Palette.Red, Palette.Red, SystemColors.HotTrackBrush);
+        primaryFill = SystemParameters.HighContrast ? SystemColors.HighlightBrush : accent;
         Foreground = text;
-        SourceInitialized += delegate {
-            int useDark = dark ? 1 : 0;
-            DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, 20, ref useDark, sizeof(int));
-        };
+        StyleWindow(this, false);
         ContentRendered += delegate { Activate(); };
         PreviewKeyDown += KeyHandler;
         var root = Frame();
@@ -119,7 +111,7 @@ internal sealed partial class LinkPicker : Window
         AddressBar(root);
         scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         scroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
-        ResizeChoices();
+        ResizeChoices(38);
         scroll.Focusable = false;
         scroll.Content = rows;
         root.Children.Add(scroll);
@@ -132,18 +124,12 @@ internal sealed partial class LinkPicker : Window
     {
         List<string> extras = Browsers.Extras();
         if (extras.Count == 0) { AddExecutable(); return; }
-        var menu = new ContextMenu { PlacementTarget = owner, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        var add = new MenuItem { Header = T("Добавить браузер из файла…", "Add browser from file…") };
-        add.Click += delegate { AddExecutable(); };
-        menu.Items.Add(add);
-        menu.Items.Add(new Separator());
+        var menu = DropMenu(owner);
+        menu.Items.Add(Option(T("Добавить браузер из файла…", "Add browser from file…"), null, NewBrowser, false, AddExecutable));
         foreach (string file in extras)
         {
             string path = file;
-            var remove = new MenuItem { Header = new TextBlock { Text = T("Убрать из списка  ·  ", "Remove from list  ·  ") + path,
-                MaxWidth = 500, TextTrimming = TextTrimming.CharacterEllipsis }, ToolTip = path };
-            remove.Click += delegate { ChangeExtra(path, false); };
-            menu.Items.Add(remove);
+            menu.Items.Add(Option(T("Убрать из списка", "Remove from list"), path, Trash, false, delegate { ChangeExtra(path, false); }));
         }
         menu.IsOpen = true;
     }
@@ -216,6 +202,27 @@ internal sealed partial class LinkPicker : Window
         return new ControlTemplate(typeof(Button)) { VisualTree = frame };
     }
 
+    private FrameworkElement BrowserIcon(Browser browser, double size, double gap)
+    {
+        ImageSource icon;
+        if (!icons.TryGetValue(browser.FileName, out icon))
+        {
+            icon = browser.Packaged != null ? null : AppIcon(browser.FileName);
+            icons[browser.FileName] = icon;
+        }
+        FrameworkElement element;
+        if (icon == null) element = Symbol(SiteIcon, muted, size);
+        else
+        {
+            var image = new Image { Source = icon, Width = size, Height = size };
+            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+            element = image;
+        }
+        element.Margin = new Thickness(0,0,gap,0);
+        element.VerticalAlignment = VerticalAlignment.Center;
+        return element;
+    }
+
     private void AddChoice(Destination item)
     {
         Browser browser = item.Browser;
@@ -223,29 +230,18 @@ internal sealed partial class LinkPicker : Window
         string label = item.Title;
         var button = new Button { Cursor = Cursors.Hand, Margin = new Thickness(0,6,0,0), Height = item.Subtitle ? 62 : 54,
             HorizontalContentAlignment = HorizontalAlignment.Stretch, FocusVisualStyle = null, Tag = browser.FileName,
-            ToolTip = label + Environment.NewLine + browser.FileName + Environment.NewLine +
-                (browser.PrivateSwitch != null ? T("Alt + клик для инкогнито", "Alt + click for private browsing") :
-                    T("Приватный режим недоступен", "Private mode unavailable")), BorderThickness = new Thickness(1) };
+            BorderThickness = new Thickness(1) };
+        string tip = label + (number == null ? "" : "   ·   " + number);
+        if (browser.PrivateSwitch != null) tip += Environment.NewLine + T("Инкогнито   ·   Alt + клик", "Private window   ·   Alt + click");
+        button.ToolTip = tip + Environment.NewLine + browser.FileName;
+        HoverHint(button);
         AutomationProperties.SetName(button, label);
         if (number != null) AutomationProperties.SetAcceleratorKey(button, number);
         var row = new DockPanel { Margin = new Thickness(14,0,14,0), VerticalAlignment = VerticalAlignment.Center };
-        ImageSource icon;
-        if (!icons.TryGetValue(browser.FileName, out icon))
-        {
-            icon = browser.Packaged != null ? null : AppIcon(browser.FileName);
-            icons[browser.FileName] = icon;
-        }
-        if (icon != null)
-        {
-            var image = new Image { Source = icon, Width = 28, Height = 28, Margin = new Thickness(0,0,14,0) };
-            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
-            row.Children.Add(image);
-        }
-        else row.Children.Add(new TextBlock { Text = "\uE774", Foreground = accent, FontFamily = new FontFamily("Segoe MDL2 Assets"),
-            FontSize = 24, Width = 28, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0,0,14,0) });
+        row.Children.Add(BrowserIcon(browser,28,14));
         if (number != null)
         {
-            var key = new Border { BorderBrush = border, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5),
+            var key = new Border { Name = "ShortcutNumber", BorderBrush = border, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5),
                 Width = 27, Height = 26, Margin = new Thickness(10,0,0,0), Background = tile, Child = new TextBlock { Text = number,
                 FontSize = 13, Foreground = text, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center } };
             DockPanel.SetDock(key, Dock.Right);
@@ -281,7 +277,7 @@ internal sealed partial class LinkPicker : Window
         if (Shortcut(e.Key, Keyboard.Modifiers)) { e.Handled = true; return; }
         if (Keyboard.Modifiers != ModifierKeys.None) return;
         if (e.Key == Key.Escape) { e.Handled = true; Close(); return; }
-        if (choices.Count == 0 || (fullUrl != null && fullUrl.IsKeyboardFocusWithin)) return;
+        if (choices.Count == 0) return;
         int index = e.Key >= Key.NumPad1 && e.Key <= Key.NumPad9 ? e.Key - Key.NumPad1 :
             (e.Key >= Key.D1 && e.Key <= Key.D9 ? e.Key - Key.D1 : -1);
         if (index >= 0 && index < choices.Count)
@@ -289,6 +285,7 @@ internal sealed partial class LinkPicker : Window
             e.Handled = true;
             if (!e.IsRepeat) choices[index].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         }
+        else if (fullUrl != null && fullUrl.IsKeyboardFocusWithin) return;
         else if (e.Key == Key.Down || e.Key == Key.Up || e.Key == Key.Home || e.Key == Key.End)
         {
             int i = choices.FindIndex(b => b.IsKeyboardFocused);

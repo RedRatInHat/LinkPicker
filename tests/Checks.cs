@@ -165,6 +165,12 @@ internal static partial class Checks
         var manyButtons = Buttons((FrameworkElement)many.Content).Where(b => b.Tag is string).ToList();
         Check(manyButtons.Count == 20 && AutomationProperties.GetAcceleratorKey(manyButtons[8]) == "9" &&
               String.IsNullOrEmpty(AutomationProperties.GetAcceleratorKey(manyButtons[9])), "long list keys");
+        for (int i = 0; i < manyButtons.Count; ++i)
+        {
+            var badge = LogicalTreeHelper.FindLogicalNode(manyButtons[i],"ShortcutNumber") as Border;
+            Check(i < 9 ? badge != null && badge.Visibility == Visibility.Visible && DockPanel.GetDock(badge) == Dock.Right &&
+                ((TextBlock)badge.Child).Text == (i+1).ToString() : badge == null, "number badge position and limit");
+        }
         Check(((FrameworkElement)many.Content).ActualHeight < 700, "long list scroll");
         var scroll = ((StackPanel)many.Content).Children.OfType<ScrollViewer>().Single();
         Check(scroll.ScrollableHeight > 0 && scroll.ViewportHeight > 0, "scrollable choices");

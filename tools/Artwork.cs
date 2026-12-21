@@ -14,7 +14,7 @@ using System.Windows.Media.Imaging;
 internal static class Artwork
 {
     static string destination, brand;
-    static readonly Brush white = Ink("#F1ECE1"), gray = Ink("#B8C2CC"), red = Ink("#FF3246");
+    static readonly Brush white = Ink("#F1ECE1"), gray = Ink("#B8C2CC"), red = Ink(Palette.Red);
 
     static SolidColorBrush Ink(string hex) { return (SolidColorBrush)new BrushConverter().ConvertFromString(hex); }
 
@@ -91,7 +91,9 @@ internal static class Artwork
         var canvas = new DrawingVisual();
         using (var dc = canvas.RenderOpen())
         {
-            var bg = new RadialGradientBrush(Ink("#35090F").Color, Ink("#050608").Color) {
+            dc.DrawRectangle(Ink("#050608"),null,new Rect(0,0,1920,1080));
+            var brandRed = ((SolidColorBrush)red).Color;
+            var bg = new RadialGradientBrush(Color.FromArgb(53,brandRed.R,brandRed.G,brandRed.B), Ink("#050608").Color) {
                 GradientOrigin = new Point(0.06,0.12), Center = new Point(0.06,0.12), RadiusX=0.56,RadiusY=0.95 };
             dc.DrawRectangle(bg,null,new Rect(0,0,1920,1080));
             var separator = new Pen(Ink("#3A3035"), 2);
@@ -122,7 +124,7 @@ internal static class Artwork
             Label(dc,bottom,104,476+off,headingSize,white,true,false);
             Label(dc,description,110,670,39,gray,false,false);
             Label(dc,sub,110,724,39,gray,false,false);
-            dc.DrawLine(new Pen(Ink("#E10F21"),5),new Point(112,935),new Point(182,935));
+            dc.DrawLine(new Pen(red,5),new Point(112,935),new Point(182,935));
             Label(dc,"redratinhat.com",204,913,30,white,false,true);
             double width = Math.Min(708, 820.0 * app.PixelWidth / app.PixelHeight), height = width * app.PixelHeight / app.PixelWidth;
             double left = Math.Round(1440 - width / 2), topY = Math.Round((1080-height)/2 + 38);

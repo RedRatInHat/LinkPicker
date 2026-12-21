@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -15,7 +14,8 @@ internal sealed partial class LinkPicker
     private Preferences prefs;
     private List<Destination> destinations;
     private Route scope;
-    private Button scopeButton, expandButton;
+    private Button scopeButton, copyButton;
+    private TextBlock scopeLabel;
     private TextBox fullUrl;
     private TextBlock status;
     private DispatcherTimer reset;
@@ -29,10 +29,13 @@ internal sealed partial class LinkPicker
             FontSize = 13, Template = ButtonTemplate(6), FocusVisualStyle = null, BorderThickness = new Thickness(1),
             VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(button, caption);
+        HoverHint(button);
         Action refresh = delegate {
             bool hot = button.IsKeyboardFocused || button.IsMouseOver;
-            button.Background = hot ? hover : tile;
-            button.BorderBrush = hot ? accent : border;
+            bool primary = id == "Save";
+            bool selected = button.Tag is bool && (bool)button.Tag;
+            button.Background = primary ? primaryFill : selected ? active : hot ? hover : tile;
+            button.BorderBrush = primary ? (hot ? text : button.Background) : hot || selected ? accent : border;
             button.Opacity = button.IsEnabled ? 1 : .45;
         };
         button.MouseEnter += delegate { refresh(); };
@@ -45,87 +48,88 @@ internal sealed partial class LinkPicker
         return button;
     }
 
-    private static void Caption(Button button, string caption)
-    {
-        ((TextBlock)button.Content).Text = caption;
-        AutomationProperties.SetName(button, caption);
-    }
-
     private void AddressBar(StackPanel root)
     {
-        var bar = new DockPanel { Margin = new Thickness(0,9,0,4) };
-        var copy = SmallButton("CopyLink", T("Копировать", "Copy link"), CopyLink);
-        copy.ToolTip = T("Копировать всю ссылку", "Copy full URL") + "  ·  Ctrl+C";
-        AutomationProperties.SetAcceleratorKey(copy, "Ctrl+C");
-        copy.Margin = new Thickness(6,0,0,0);
-        DockPanel.SetDock(copy, Dock.Right);
-        bar.Children.Add(copy);
-        expandButton = SmallButton("ShowUrl", T("Весь URL", "Full URL"), ToggleUrl);
-        DockPanel.SetDock(expandButton, Dock.Right);
-        bar.Children.Add(expandButton);
-        string origin = DisplayOrigin(address);
-        bar.Children.Add(new TextBlock { Text = origin, Foreground = muted, FontFamily = new FontFamily("Consolas"),
-            FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = origin, VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0,0,6,0) });
-        root.Children.Add(bar);
-        fullUrl = new TextBox { Name = "FullUrl", IsReadOnly = true, Text = url, Foreground = text, Background = tile,
-            BorderBrush = border, FontFamily = new FontFamily("Consolas"), FontSize = 14, Padding = new Thickness(7),
-            TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 100,
-            Visibility = Visibility.Collapsed, Margin = new Thickness(0,4,0,1) };
+        var bar = new DockPanel { Margin = new Thickness(0,10,0,6) };
+        copyButton = IconButton("CopyLink", T("Копировать ссылку", "Copy link"), CopySymbol, CopyLink);
+        copyButton.ToolTip = T("Копировать ссылку", "Copy link") + "   ·   Ctrl+C";
+        AutomationProperties.SetAcceleratorKey(copyButton, "Ctrl+C");
+        copyButton.Margin = new Thickness(8,0,0,0);
+        copyButton.Height = copyButton.Width = 38;
+        copyButton.VerticalAlignment = VerticalAlignment.Top;
+        DockPanel.SetDock(copyButton, Dock.Right);
+        bar.Children.Add(copyButton);
+        fullUrl = new TextBox { Name = "FullUrl", IsReadOnly = true, Text = url, Foreground = text,
+            Background = Brushes.Transparent, BorderThickness = new Thickness(0), FocusVisualStyle = null,
+            FontFamily = new FontFamily("Consolas"), FontSize = 14, VerticalContentAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 108 };
+        TextActions(fullUrl);
         AutomationProperties.SetName(fullUrl, T("Полный адрес", "Full URL"));
-        root.Children.Add(fullUrl);
+        var field = new Border { Background = tile, BorderBrush = border, BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(7), Padding = new Thickness(8,5,6,5), MinHeight = 38, Child = fullUrl };
+        fullUrl.GotKeyboardFocus += delegate { field.BorderBrush = accent; };
+        fullUrl.LostKeyboardFocus += delegate { field.BorderBrush = border; };
+        bar.SizeChanged += delegate { ResizeChoices(bar.ActualHeight); };
+        bar.Children.Add(field);
+        root.Children.Add(bar);
     }
 
-    private void ResizeChoices()
+    private void ResizeChoices(double barHeight)
     {
-        double extra = fullUrl.Visibility == Visibility.Visible ? 105 : 0;
-        scroll.MaxHeight = Math.Max(72, Math.Min(SystemParameters.WorkArea.Height - 334 - extra, 408 - extra));
+        scroll.MaxHeight = Math.Max(72, Math.Min(SystemParameters.WorkArea.Height - 244 - barHeight, 420 - barHeight));
     }
 
-    private void ToggleUrl()
+    private Button Selector(string id, string label, string icon, Action handler, out TextBlock value)
     {
-        bool expand = fullUrl.Visibility != Visibility.Visible;
-        fullUrl.Visibility = expand ? Visibility.Visible : Visibility.Collapsed;
-        Caption(expandButton,
-            expand ? T("Свернуть", "Hide URL") : T("Весь URL", "Full URL"));
-        ResizeChoices();
+        var button = SmallButton(id, label, handler);
+        button.Height = 36;
+        var body = new DockPanel { Margin = new Thickness(11,0,11,0) };
+        var marker = Symbol(icon, muted, 17);
+        marker.Margin = new Thickness(0,0,10,0);
+        body.Children.Add(marker);
+        var arrow = Symbol(Down, muted, 16);
+        arrow.Margin = new Thickness(6,0,0,0);
+        DockPanel.SetDock(arrow, Dock.Right);
+        body.Children.Add(arrow);
+        value = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis };
+        body.Children.Add(value);
+        button.Content = body;
+        return button;
     }
 
     private void PickerFooter(StackPanel root)
     {
-        scopeButton = SmallButton("Scope", "", ChooseScope);
-        scopeButton.Margin = new Thickness(0,12,0,0);
+        scopeButton = Selector("Scope", "", Bookmark, ChooseScope, out scopeLabel);
         scopeButton.IsEnabled = address.UserInfo.Length == 0;
-        ((TextBlock)scopeButton.Content).HorizontalAlignment = HorizontalAlignment.Left;
         SetScope(null);
-        root.Children.Add(scopeButton);
-        var footer = new DockPanel { Margin = new Thickness(0,10,0,0) };
+        var footer = new DockPanel { Margin = new Thickness(0,12,0,0) };
         Button add = null;
-        add = SmallButton("AddBrowser", T("+  Браузер", "+  Browser"), delegate { Manage(add); });
-        add.ToolTip = T("Добавить браузер из файла или убрать добавленный вручную", "Add or remove a browser executable");
+        add = IconButton("AddBrowser", T("Добавить браузер", "Add browser"), NewBrowser, delegate { Manage(add); });
+        add.ToolTip = T("Добавить браузер или убрать добавленный вручную", "Add or remove a browser executable");
+        add.Width = add.Height = 36;
+        add.Margin = new Thickness(8,0,0,0);
         DockPanel.SetDock(add, Dock.Right);
         footer.Children.Add(add);
-        status = new TextBlock { Foreground = muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center,
-            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,5,0) };
-        footer.Children.Add(status);
+        footer.Children.Add(scopeButton);
         root.Children.Add(footer);
+        status = new TextBlock { Foreground = text, FontSize = 13, TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed, Margin = new Thickness(0,9,0,0) };
+        root.Children.Add(status);
         reset = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-        reset.Tick += delegate { reset.Stop(); DefaultStatus(); };
+        reset.Tick += delegate {
+            reset.Stop();
+            status.Visibility = Visibility.Collapsed;
+            copyButton.Content = Symbol(CopySymbol, text, 19);
+        };
         Closed += delegate { reset.Stop(); };
-        DefaultStatus();
-    }
-
-    private void DefaultStatus()
-    {
-        status.Foreground = muted;
-        status.Text = T("Alt + клик   Инкогнито      Esc   Отмена", "Alt + click   Private      Esc   Cancel");
     }
 
     private void Notice(string message)
     {
         reset.Stop();
         status.Text = message;
-        status.Foreground = accent;
+        status.Visibility = Visibility.Visible;
         reset.Start();
     }
 
@@ -134,7 +138,10 @@ internal sealed partial class LinkPicker
         try
         {
             CopyText(url);
-            Notice(T("Ссылка скопирована", "Link copied"));
+            reset.Stop();
+            status.Visibility = Visibility.Collapsed;
+            copyButton.Content = Symbol(Tick, accent, 20);
+            reset.Start();
         }
         catch (Exception) { Notice(T("Буфер обмена занят. Повторите.", "Clipboard busy. Try again.")); }
     }
@@ -151,30 +158,29 @@ internal sealed partial class LinkPicker
     {
         scope = value;
         string label = value == null ? T("Запомнить выбор для…", "Remember choice for…") : value.Label;
-        Caption(scopeButton, "▾   " + label);
+        scopeLabel.Text = label;
+        scopeLabel.Foreground = text;
+        scopeButton.Tag = value != null;
+        scopeButton.BorderBrush = value == null ? border : accent;
+        scopeButton.Background = value == null ? tile : active;
+        AutomationProperties.SetName(scopeButton, label);
         scopeButton.ToolTip = value == null ? T("Запомнить выбор для сайта, раздела или страницы", "Remember a site, section or page") : label;
     }
 
     internal ContextMenu ScopeMenu()
     {
-        var menu = new ContextMenu { PlacementTarget = scopeButton, Placement = PlacementMode.Bottom,
-            MaxWidth = Math.Min(650, SystemParameters.WorkArea.Width - 40) };
-        var once = new MenuItem { Header = T("Только сейчас", "Just once"), IsChecked = scope == null };
-        once.Click += delegate { SetScope(null); };
-        menu.Items.Add(once);
-        menu.Items.Add(new Separator());
-        menu.Items.Add(new MenuItem { Header = T("Запомнить браузер и режим для…", "Remember browser and mode for…"), IsEnabled = false });
+        var menu = DropMenu(scopeButton);
+        menu.Items.Add(Option(T("Только сейчас", "Just once"), null, OnceIcon, scope == null, delegate { SetScope(null); }));
         foreach (Route value in Route.Scopes(address))
         {
+            string kind = value.Exact ? T("Только эта страница", "This page only") :
+                value.Path == "/" ? T("Весь сайт", "Entire site") : T("Раздел и вложенные страницы", "Section and child pages");
+            string icon = value.Exact ? PageIcon : value.Path == "/" ? SiteIcon : SectionIcon;
             Route existing = prefs.Routes.Find(r => r.SameScope(value));
             Destination target = Preferences.Resolve(existing, destinations);
-            string label = value.Label;
-            if (target != null) label += "  →  " + target.Title + (existing.Private ? T("  ·  Инкогнито", "  ·  Private") : "");
-            var option = new MenuItem { Header = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = Math.Min(540, SystemParameters.WorkArea.Width - 125) }, ToolTip = label,
-                IsChecked = scope != null && scope.SameScope(value) };
-            option.Click += delegate { SetScope(value); };
-            menu.Items.Add(option);
+            string detail = value.Address + (target == null ? "" : "   →   " + target.Title +
+                (existing.Private ? T("  ·  Инкогнито", "  ·  Private") : ""));
+            menu.Items.Add(Option(kind, detail, icon, scope != null && scope.SameScope(value), delegate { SetScope(value); }));
         }
         return menu;
     }

@@ -3,7 +3,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $fw = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $out = Join-Path $root '.artifacts\icons'
 [IO.Directory]::CreateDirectory($out) | Out-Null
-& "$fw\csc.exe" /nologo /target:exe /platform:x64 /codepage:65001 /reference:System.Xaml.dll "/reference:$fw\WPF\WindowsBase.dll" "/reference:$fw\WPF\PresentationCore.dll" "/out:$out\Icons.exe" "$PSScriptRoot\Icons.cs"
+& "$fw\csc.exe" /nologo /target:exe /platform:x64 /codepage:65001 /reference:System.Xaml.dll "/reference:$fw\WPF\WindowsBase.dll" "/reference:$fw\WPF\PresentationCore.dll" "/out:$out\Icons.exe" "$PSScriptRoot\Icons.cs" "$root\src\Palette.cs"
 if ($LASTEXITCODE -ne 0) { throw 'Icon compiler failed' }
 & "$out\Icons.exe" $out
 if ($LASTEXITCODE -ne 0) { throw 'Icon generation failed' }

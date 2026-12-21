@@ -36,6 +36,8 @@ internal sealed partial class LinkPicker
             Width = Math.Min(width, SystemParameters.WorkArea.Width), MinWidth = Math.Min(460, SystemParameters.WorkArea.Width),
             Height = Math.Min(height, SystemParameters.WorkArea.Height), MinHeight = Math.Min(340, SystemParameters.WorkArea.Height)
         };
+        AutomationProperties.SetName(dialog,title);
+        StyleWindow(dialog, true);
         if (owner.IsVisible) dialog.Owner = owner;
         return dialog;
     }
@@ -46,11 +48,18 @@ internal sealed partial class LinkPicker
             Margin = new Thickness(0,5,0,9) };
     }
 
+    private TextBlock FieldLabel(string caption)
+    {
+        return new TextBlock { Text = caption, FontSize = 14, Foreground = text, FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0,0,0,7) };
+    }
+
     private TextBox Input(string id, string label, string value)
     {
-        var field = new TextBox { Name = id, Text = value, Background = tile, Foreground = text, BorderBrush = border,
+        var field = new TextBox { Name = id, Text = value, Background = Background, Foreground = text, BorderBrush = border,
             FontSize = 14, Padding = new Thickness(7,4,7,4), VerticalContentAlignment = VerticalAlignment.Center,
             Height = 32, VerticalAlignment = VerticalAlignment.Center };
+        TextActions(field);
         AutomationProperties.SetName(field, label);
         return field;
     }
@@ -64,7 +73,8 @@ internal sealed partial class LinkPicker
         cancel.IsCancel = true;
         cancel.MinWidth = 94;
         var apply = SmallButton("Save", label, save);
-        apply.Foreground = accent;
+        apply.Foreground = SystemParameters.HighContrast ? SystemColors.HighlightTextBrush : Brushes.White;
+        apply.Height = cancel.Height = 36;
         apply.FontWeight = FontWeights.SemiBold;
         apply.MinWidth = 112;
         apply.Margin = new Thickness(8,0,0,0);
@@ -97,9 +107,10 @@ internal sealed partial class LinkPicker
     internal Window SettingsWindow(Preferences draft, List<Browser> available)
     {
         var options = draft.Choices(available);
-        var window = Dialog(this, T("Настройки", "Settings"), 674, 572);
+        var window = Dialog(this, T("Настройки", "Settings"), 674, 560);
         var root = new DockPanel { Margin = new Thickness(20,18,20,16) };
-        var tabs = new StackPanel { Orientation = Orientation.Horizontal };
+        DialogHead(window, root);
+        var tabs = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Columns = 2 };
         DockPanel.SetDock(tabs, Dock.Top);
         root.Children.Add(tabs);
         root.Children.Add(DialogActions(window, T("Сохранить", "Save"), delegate {
@@ -110,8 +121,8 @@ internal sealed partial class LinkPicker
         root.Children.Add(page);
         Button profiles = null, rules = null;
         Action<bool> select = delegate(bool showRules) {
-            profiles.Foreground = showRules ? muted : accent;
-            rules.Foreground = showRules ? accent : muted;
+            SegmentState(profiles, !showRules);
+            SegmentState(rules, showRules);
             page.Children.Clear();
             if (showRules)
             {
@@ -122,8 +133,9 @@ internal sealed partial class LinkPicker
         };
         profiles = SmallButton("ProfilesTab", T("Браузеры и профили", "Browsers and profiles"), delegate { select(false); });
         rules = SmallButton("RulesTab", T("Правила", "Rules"), delegate { select(true); });
-        profiles.FontWeight = rules.FontWeight = FontWeights.SemiBold;
+        profiles.Height = rules.Height = 38;
         rules.Margin = new Thickness(8,0,0,0);
+        rules.ToolTip = T("Удерживайте Shift при открытии ссылки для разового выбора", "Hold Shift when opening a link to choose manually once");
         tabs.Children.Add(profiles);
         tabs.Children.Add(rules);
         select(false);
@@ -147,8 +159,8 @@ internal sealed partial class LinkPicker
 
     private void ProfileList(DockPanel page, List<Destination> options)
     {
-        Above(page, Note(T("Снимите галочку, чтобы скрыть профиль. Стрелки меняют порядок и горячие клавиши. Очистите поле, чтобы вернуть исходное имя.",
-            "Uncheck a profile to hide it. Move rows to reassign number keys. Clear a name to restore the original.")));
+        Above(page, Note(T("Выключите ненужные профили. Стрелками меняйте порядок. Очистите поле имени, чтобы вернуть исходное название.",
+            "Turn a profile off to hide it. Use the arrows to move rows. Clear a name to restore the original.")));
         var list = ItemsPanel(page);
         if (options.Count == 0) list.Children.Add(Note(T("Браузеры не найдены.", "No browsers found.")));
         Action<Destination> render = null;
@@ -160,10 +172,12 @@ internal sealed partial class LinkPicker
                 var show = new CheckBox { Name = "VisibleProfile", IsChecked = !item.Entry.Hidden,
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0,0,10,0),
                     ToolTip = T("Показывать в списке", "Show in picker") };
+                StyleSwitch(show);
                 AutomationProperties.SetName(show, T("Показывать ", "Show ") + item.Title);
                 show.Checked += delegate { item.Entry.Hidden = false; };
                 show.Unchecked += delegate { item.Entry.Hidden = true; };
                 row.Children.Add(show);
+                row.Children.Add(BrowserIcon(item.Browser,24,10));
                 Action<int> move = delegate(int delta) {
                     int i = options.IndexOf(item);
                     if (i + delta < 0 || i + delta >= options.Count) return;
@@ -171,8 +185,8 @@ internal sealed partial class LinkPicker
                     options.Insert(i + delta, item);
                     render(item);
                 };
-                var up = SmallButton("MoveUp", "↑", delegate { move(-1); });
-                var down = SmallButton("MoveDown", "↓", delegate { move(1); });
+                var up = IconButton("MoveUp", T("Выше", "Move up"), Up, delegate { move(-1); });
+                var down = IconButton("MoveDown", T("Ниже", "Move down"), Down, delegate { move(1); });
                 up.IsEnabled = item != options.First();
                 down.IsEnabled = item != options.Last();
                 foreach (Button b in new[] { down, up })
@@ -213,8 +227,8 @@ internal sealed partial class LinkPicker
 
     private void RuleList(Window owner, DockPanel page, Preferences draft, List<Destination> options)
     {
-        Above(page, Note(T("Сначала проверяется правило страницы, затем ближайшего раздела, затем всего сайта. Удерживайте Shift при открытии ссылки, чтобы выбрать вручную.",
-            "The most specific path wins. Pages match only that path. Sections include child pages. Hold Shift when opening a link to choose manually.")));
+        var toolbar = new DockPanel { Margin = new Thickness(0,0,5,4) };
+        Above(page, toolbar);
         StackPanel list = null;
         Action render = null;
         Action<Route> edit = delegate(Route current) {
@@ -222,10 +236,12 @@ internal sealed partial class LinkPicker
             form.ShowDialog();
             render();
         };
-        var add = SmallButton("NewRule", T("+  Добавить правило", "+  Add rule"), delegate { edit(null); });
-        add.HorizontalAlignment = HorizontalAlignment.Left;
-        add.Margin = new Thickness(0,0,0,8);
-        Above(page, add);
+        var add = IconButton("NewRule", T("Добавить правило", "Add rule"), Plus, delegate { edit(null); });
+        add.Margin = new Thickness(12,0,0,0);
+        DockPanel.SetDock(add,Dock.Right);
+        toolbar.Children.Add(add);
+        toolbar.Children.Add(Note(T("Сначала проверяется правило страницы, затем ближайшего раздела, затем всего сайта.",
+            "The most specific rule wins. Pages take priority over sections and sites.")));
         list = ItemsPanel(page);
         render = delegate {
             list.Children.Clear();
@@ -234,8 +250,8 @@ internal sealed partial class LinkPicker
             foreach (Route rule in draft.Routes.OrderBy(r => r.Host).ThenBy(r => r.Path).ThenByDescending(r => r.Exact))
             {
                 var row = new DockPanel();
-                var del = SmallButton("DeleteRule", T("Удалить", "Delete"), delegate { draft.Routes.Remove(rule); render(); });
-                var change = SmallButton("EditRule", T("Изменить", "Edit"), delegate { edit(rule); });
+                var del = IconButton("DeleteRule", T("Удалить правило", "Delete rule"), Trash, delegate { draft.Routes.Remove(rule); render(); });
+                var change = IconButton("EditRule", T("Изменить правило", "Edit rule"), Pencil, delegate { edit(rule); });
                 foreach (Button b in new[] { del, change })
                 {
                     b.Margin = new Thickness(6,0,0,0);
@@ -243,6 +259,7 @@ internal sealed partial class LinkPicker
                     row.Children.Add(b);
                 }
                 Destination item = Preferences.Resolve(rule, options);
+                if (item != null) row.Children.Add(BrowserIcon(item.Browser,24,10));
                 string target = item == null ? T("Профиль недоступен. Выбор вручную", "Unavailable. Choose manually") : item.Title;
                 if (rule.Private) target += T("  ·  Инкогнито", "  ·  Private");
                 var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -259,60 +276,112 @@ internal sealed partial class LinkPicker
 
     internal Window RuleEditor(Window owner, Route current, Preferences draft, List<Destination> options)
     {
-        var window = Dialog(owner, current == null ? T("Новое правило", "New rule") : T("Изменить правило", "Edit rule"), 550, 462);
+        var window = Dialog(owner, current == null ? T("Новое правило", "New rule") : T("Изменить правило", "Edit rule"), 518, 450);
         var panel = new StackPanel();
-        panel.Children.Add(Heading(T("Где открывать ссылку", "Where to open links")));
-        panel.Children.Add(Note(T("Введите адрес без параметров и фрагмента. Правило действует для HTTP и HTTPS. Для поддоменов нужны отдельные правила.",
-            "Enter a host or path without a query or #. Rules apply to HTTP and HTTPS on this host. Subdomains are separate.")));
+        panel.Children.Add(FieldLabel(T("Адрес", "Address")));
         string value = current != null ? current.Address :
             (address != null && address.UserInfo.Length == 0 ? Route.Authority(address) + address.AbsolutePath : "");
         var path = Input("RuleAddress", T("Сайт или путь", "Site or path"), value);
+        path.Background = tile;
+        path.Height = 38;
+        path.FontFamily = new FontFamily("Consolas");
+        path.ToolTip = T("Адрес без параметров и фрагмента. Поддомены задаются отдельно.",
+            "Use an address without a query or fragment. Subdomains are separate.");
         panel.Children.Add(path);
-        var exact = new CheckBox { Name = "PageOnly", Content = T("Только эта страница", "Only this page"), Foreground = text,
-            Margin = new Thickness(0,10,0,0), IsChecked = current != null && current.Exact };
-        panel.Children.Add(exact);
+        var modes = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Rows = 1, Margin = new Thickness(0,12,0,0) };
+        bool exact = current != null && current.Exact;
         var hint = Note("");
-        panel.Children.Add(hint);
+        Button branch = null, page = null;
         Action describe = delegate {
-            Route rule = Route.Parse(path.Text, exact.IsChecked == true);
+            Route rule = Route.Parse(path.Text, exact);
+            bool site = rule != null && rule.Path == "/";
+            ((TextBlock)branch.Content).Text = site ? T("Весь сайт", "Entire site") : T("Весь раздел", "Entire section");
+            AutomationProperties.SetName(branch, ((TextBlock)branch.Content).Text);
+            SegmentState(branch, !exact);
+            SegmentState(page, exact);
             hint.Text = rule == null ? T("Например, example.org/work", "Example: example.org/work") :
-                rule.Label + (rule.Exact ? "" : T(" и все вложенные страницы", " and all child pages"));
+                exact ? T("Только этот путь. Параметры и фрагмент могут отличаться.", "Only this path. Query strings and fragments may vary.") :
+                site ? T("Все страницы этого сайта без поддоменов.", "All pages on this host, excluding subdomains.") :
+                    T("Этот раздел и все вложенные страницы.", "This section and all pages under it.");
         };
-        exact.Checked += delegate { describe(); };
-        exact.Unchecked += delegate { describe(); };
+        branch = SmallButton("Branch", "", delegate { exact = false; describe(); });
+        page = SmallButton("PageOnly", T("Только страница", "Page only"), delegate { exact = true; describe(); });
+        branch.Height = page.Height = 36;
+        page.Margin = new Thickness(6,0,0,0);
+        modes.Children.Add(branch);
+        modes.Children.Add(page);
+        panel.Children.Add(modes);
+        hint.Margin = new Thickness(0,7,0,15);
+        panel.Children.Add(hint);
         path.TextChanged += delegate { describe(); };
         describe();
-        var targets = new ComboBox { Name = "RuleTarget", Height = 32, FontSize = 14, VerticalContentAlignment = VerticalAlignment.Center,
-            MaxDropDownHeight = 250, Foreground = SystemColors.ControlTextBrush, DisplayMemberPath = "Title" };
-        AutomationProperties.SetName(targets, T("Браузер или профиль", "Browser or profile"));
         var visible = options.Where(x => !x.Entry.Hidden).ToList();
-        targets.ItemsSource = visible;
-        targets.SelectedItem = Preferences.Resolve(current, visible);
-        if (current == null && visible.Count > 0) targets.SelectedIndex = 0;
+        Destination selected = current == null ? visible.FirstOrDefault() : Preferences.Resolve(current, visible);
+        TextBlock targetLabel;
+        Button targets = null;
+        targets = Selector("RuleTarget", "", SiteIcon, delegate { targets.ContextMenu.IsOpen = true; }, out targetLabel);
+        targets.ContextMenu = DropMenu(targets);
         var priv = new CheckBox { Name = "Private", Content = T("Открывать в режиме инкогнито", "Open in private mode"),
-            IsChecked = current != null && current.Private, Margin = new Thickness(0,12,0,0), Foreground = text };
+            IsChecked = current != null && current.Private, FontSize = 14, Foreground = text, Height = 30,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch };
         var error = Note("");
-        error.Foreground = accent;
+        error.Margin = new Thickness(0,6,0,0);
+        error.Foreground = text;
+        error.FontWeight = FontWeights.SemiBold;
+        error.Visibility = Visibility.Collapsed;
+        Action<string> warn = delegate(string message) {
+            error.Text = message;
+            error.Visibility = String.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
+            if (error.IsVisible) error.Dispatcher.BeginInvoke(new Action(delegate { error.BringIntoView(); }));
+        };
+        path.TextChanged += delegate { warn(""); };
+        StyleSwitch(priv);
         Action update = delegate {
-            Destination selected = targets.SelectedItem as Destination;
+            var selector = (DockPanel)targets.Content;
+            selector.Children.RemoveAt(0);
+            FrameworkElement symbol = selected == null ? Symbol(SiteIcon, muted, 18) : BrowserIcon(selected.Browser,21,10);
+            symbol.Margin = new Thickness(0,0,10,0);
+            selector.Children.Insert(0,symbol);
+            targetLabel.Text = selected == null ? T("Выберите профиль", "Choose a profile") : selected.Title;
+            AutomationProperties.SetName(targets, T("Браузер или профиль", "Browser or profile") + " · " + targetLabel.Text);
             priv.IsEnabled = selected != null && selected.Browser.PrivateSwitch != null;
             if (!priv.IsEnabled) priv.IsChecked = false;
+            priv.ToolTip = priv.IsEnabled ? null : T("Для этого браузера команда инкогнито недоступна.", "Private mode is unavailable for this browser.");
+            ToolTipService.SetShowOnDisabled(priv,true);
+            targets.IsEnabled = visible.Count > 0;
+            warn(visible.Count == 0 ? T("Сначала включите профиль в настройках.", "Show a profile in Settings first.") : "");
         };
-        targets.SelectionChanged += delegate { update(); };
+        Action populate = delegate {
+            var menu = targets.ContextMenu;
+            menu.Items.Clear();
+            if (targets.ActualWidth > 0) menu.Width = targets.ActualWidth;
+            foreach (Destination item in visible)
+            {
+                menu.Items.Add(Option(item.Primary, item.Subtitle ? item.Browser.Name : null, SiteIcon, item == selected, delegate {
+                    selected = item;
+                    update();
+                },item.Browser));
+            }
+        };
+        targets.ContextMenu.Opened += delegate { populate(); };
+        targets.ToolTip = T("Выберите профиль", "Choose a profile");
+        populate();
         update();
-        panel.Children.Add(Note(T("Браузер и профиль", "Browser and profile")));
+        panel.Children.Add(FieldLabel(T("Браузер и профиль", "Browser and profile")));
         panel.Children.Add(targets);
-        panel.Children.Add(priv);
+        var mode = Card(priv);
+        mode.Margin = new Thickness(0,12,0,0);
+        panel.Children.Add(mode);
         panel.Children.Add(error);
         var root = new DockPanel { Margin = new Thickness(20,16,20,16) };
+        DialogHead(window, root);
         root.Children.Add(DialogActions(window, T("Готово", "Done"), delegate {
-            Route rule = Route.Parse(path.Text, exact.IsChecked == true);
-            Destination selected = targets.SelectedItem as Destination;
-            if (rule == null) { error.Text = T("Проверьте адрес. Уберите логин, параметры и фрагмент.", "Check the address. Remove credentials, query and fragment."); return; }
-            if (selected == null) { error.Text = T("Выберите видимый профиль.", "Select a visible profile."); return; }
+            Route rule = Route.Parse(path.Text, exact);
+            if (rule == null) { warn(T("Уберите логин, параметры и фрагмент из адреса.", "Remove credentials, query and fragment.")); return; }
+            if (selected == null) { warn(T("Выберите видимый профиль.", "Select a visible profile.")); return; }
             if (draft.Routes.Any(r => r != current && r.SameScope(rule)))
             {
-                error.Text = T("Такое правило уже есть. Измените его в списке.", "This rule already exists. Edit it in the list.");
+                warn(T("Такое правило уже есть. Измените его в списке.", "This rule already exists. Edit it in the list."));
                 return;
             }
             rule.Target = selected.Entry.Id;

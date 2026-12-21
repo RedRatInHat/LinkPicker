@@ -64,25 +64,7 @@ internal sealed partial class LinkPicker
     {
         var root = new StackPanel { Width = Math.Min(386, Math.Max(220, SystemParameters.WorkArea.Width - 64)),
             Margin = new Thickness(22,16,22,14) };
-        var head = new DockPanel { LastChildFill = false, Margin = new Thickness(0,0,0,13) };
-        var publisher = new Image { Width = 54, Height = 42, Source = PublisherMark(), ToolTip = "Red Rat in Hat" };
-        AutomationProperties.SetName(publisher,"Red Rat in Hat");
-        RenderOptions.SetBitmapScalingMode(publisher, BitmapScalingMode.HighQuality);
-        var stamp = new Border { Child = publisher, CornerRadius = new CornerRadius(5),
-            Background = dark ? Brushes.Transparent : Paint("#101318", "#101318", SystemColors.WindowBrush) };
-        DockPanel.SetDock(stamp,Dock.Right);
-        head.Children.Add(stamp);
-        var settings = SmallButton("Settings", T("Настройки", "Settings"), ShowSettings);
-        settings.Margin = new Thickness(0,0,12,0);
-        settings.ToolTip = T("Браузеры и правила", "Browsers and rules") + "  ·  Ctrl+,";
-        AutomationProperties.SetAcceleratorKey(settings, "Ctrl+,");
-        DockPanel.SetDock(settings, Dock.Right);
-        head.Children.Add(settings);
-        var wordmark = new TextBlock { FontSize = 23, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center };
-        wordmark.Inlines.Add(new System.Windows.Documents.Run("Link") { Foreground = text });
-        wordmark.Inlines.Add(new System.Windows.Documents.Run("Picker") { Foreground = accent });
-        head.Children.Add(wordmark);
-        root.Children.Add(head);
+        root.Children.Add(Header(this,null));
         root.Children.Add(new Border { Background = border, Height = 1, Margin = new Thickness(0,0,0,16) });
         return root;
     }
@@ -108,9 +90,8 @@ internal sealed partial class LinkPicker
             VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(primary,label);
         Action refresh = delegate {
-            primary.Background = primary.IsMouseOver ? Paint("#C80A1B","#B50C1A",SystemColors.HighlightBrush) :
-                Paint("#E10F21","#C80A1B",SystemColors.HighlightBrush);
-            primary.BorderBrush = primary.IsKeyboardFocused ? text : primary.Background;
+            primary.Background = primaryFill;
+            primary.BorderBrush = primary.IsKeyboardFocused || primary.IsMouseOver ? text : primaryFill;
         };
         refresh();
         primary.MouseEnter += delegate { refresh(); };

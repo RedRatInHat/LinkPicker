@@ -82,21 +82,70 @@ internal static partial class Checks
     static void RenderDialog(Window dialog, string file)
     {
         var root = (FrameworkElement)dialog.Content;
-        Size size = new Size(dialog.Width, dialog.Height - 36);
+        Size size = new Size(dialog.Width, dialog.Height);
+        root.UpdateLayout();
         root.Measure(size);
         root.Arrange(new Rect(new Point(), size));
         root.UpdateLayout();
+        Check(Math.Abs(root.ActualWidth + root.Margin.Left + root.Margin.Right - size.Width) < 1, "dialog width " + root.ActualWidth);
         var bitmap = new RenderTargetBitmap((int)size.Width,(int)size.Height,96,96,PixelFormats.Pbgra32);
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {
             dc.DrawRectangle(dialog.Background, null, new Rect(new Point(), size));
-            dc.DrawRectangle(new VisualBrush(root), null, new Rect(root.Margin.Left,root.Margin.Top,root.ActualWidth,root.ActualHeight));
+            dc.DrawRectangle(new VisualBrush(root) { AutoLayoutContent = false }, null, new Rect(root.Margin.Left,root.Margin.Top,root.ActualWidth,root.ActualHeight));
         }
         bitmap.Render(visual);
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(bitmap));
         using (var stream = File.Create(file)) png.Save(stream);
+    }
+
+    static void MenuPreview(ContextMenu menu, string path)
+    {
+        menu.Measure(new Size(menu.Width,menu.MaxHeight));
+        menu.Arrange(new Rect(new Point(),menu.DesiredSize));
+        menu.UpdateLayout();
+        Check(menu.ActualHeight > 90 && menu.ActualWidth >= 300, "RRH menu measurable");
+        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(menu.ActualWidth),(int)Math.Ceiling(menu.ActualHeight),
+            96,96,PixelFormats.Pbgra32);
+        bitmap.Render(menu);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(bitmap));
+        using (var stream = File.Create(path)) png.Save(stream);
+    }
+
+    static void ThemeTests(string output, Browser chrome)
+    {
+        string example = "https://github.com/RedRatInHat/LinkPicker";
+        foreach (bool dark in new [] { true, false })
+        {
+            var picker = new LinkPicker(example,new Uri(example), new List<Browser> { chrome },dark);
+            Capture(picker,Path.Combine(output,dark ? "dark.png" : "light.png"));
+            var mark = Find<Image>(picker,"Publisher");
+            var brand = ((TextBlock)((DockPanel)((Border)mark.Parent).Parent).Children.OfType<TextBlock>().Single());
+            if (!SystemParameters.HighContrast)
+                Check(brand.Inlines.LastInline.Foreground.ToString() == "#FFD90116", "wordmark matches RRH logo red");
+            var menu = picker.ScopeMenu();
+            Check(menu.Items.Count == 5 && ((MenuItem)menu.Items[0]).IsChecked, "menu includes one-off, host, two sections, page");
+            ((MenuItem)menu.Items[2]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu = picker.ScopeMenu();
+            Check(((MenuItem)menu.Items[2]).IsChecked && !((MenuItem)menu.Items[0]).IsChecked, "current scope highlighted");
+            MenuPreview(menu,Path.Combine(output, dark ? "scope-dark.png" : "scope-light.png"));
+            var buttons = Buttons((FrameworkElement)picker.Content).Where(x => x.Tag is string).ToList();
+            Check(buttons[0].ToolTip.ToString().Contains("Alt") && buttons[0].ToolTip.ToString().Contains("1"),
+                "browser shortcuts in hover hints");
+            Check(Find<Button>(picker,"CloseWindow").ToolTip.ToString().Contains("Esc") &&
+                Find<Button>(picker,"Settings").ToolTip.ToString().Contains("Ctrl+,"), "header shortcut hints");
+            picker.Close();
+        }
+        string longLink = example + "?text=" + new String('x', 740) + "#end";
+        var longPicker = new LinkPicker(longLink, new Uri(longLink), new List<Browser> { chrome },true);
+        Capture(longPicker,Path.Combine(output,"long.png"));
+        var field = Find<TextBox>(longPicker,"FullUrl");
+        Check(field.Text == longLink && field.ActualHeight <= 108 && field.ExtentHeight > field.ViewportHeight &&
+            field.TextWrapping == TextWrapping.Wrap, "long URL scroll without truncation");
+        longPicker.Close();
     }
 
     static void SettingsUi(string temp, string output, Browser chrome, Browser plain)
@@ -114,29 +163,45 @@ internal static partial class Checks
         Check(!picker.Shortcut(Key.C, ModifierKeys.None), "C alone");
         picker.CopyText = delegate { throw new IOException(); };
         Click(picker, "CopyLink");
-        Click(picker, "ShowUrl");
         TextBox full = Find<TextBox>(picker, "FullUrl");
         Check(full.Visibility == Visibility.Visible && full.IsReadOnly && full.Text == link, "show original URL");
-        Click(picker, "ShowUrl");
-        Check(full.Visibility == Visibility.Collapsed, "hide URL");
+        Check(LogicalTreeHelper.FindLogicalNode(picker,"ShowUrl") == null, "URL always visible without toggle");
+        Check(Find<Button>(picker,"Settings").Content is Viewbox && Find<Button>(picker,"CopyLink").Content is Viewbox &&
+            Find<Button>(picker,"AddBrowser").Content is Viewbox, "icon actions");
+        Check(Find<Button>(picker,"CopyLink").ToolTip.ToString().Contains("Ctrl+C") &&
+            ToolTipService.GetShowsToolTipOnKeyboardFocus(Find<Button>(picker,"CopyLink")) == false, "copy hint on hover only");
+        Check(Find<TextBox>(picker,"FullUrl").ContextMenu.Items.Count == 2, "styled address context menu");
+        Check(picker.WindowStyle == WindowStyle.None && Find<Button>(picker,"CloseWindow") != null, "custom header");
+        Check(LinkPicker.PublisherUrl == "https://redratinhat.com/ru/" && Find<Image>(picker,"Publisher").Source != null, "localized publisher action");
+        Captured(temp,delegate { picker.VisitPublisher(picker); },"--profile-directory=Profile 1","--","https://redratinhat.com/ru/");
+        Check(Find<TextBox>(picker,"FullUrl").Text == link && !File.Exists(file), "RRH preserves original link and preferences");
         var draft = new Preferences();
         var editor = picker.SettingsWindow(draft, available);
         Find<TextBox>(editor,"ProfileName").Text = "Дизайн";
         Click(editor,"MoveDown");
         Find<CheckBox>(editor,"VisibleProfile").IsChecked = false;
         RenderDialog(editor,Path.Combine(output,"profiles.png"));
+        if (!SystemParameters.HighContrast)
+            Check(Find<Button>(editor,"Save").Background.ToString() == "#FFD90116", "primary action uses logo red");
         Click(editor, "RulesTab");
         var form = picker.RuleEditor(editor,null,draft,draft.Choices(available));
         Find<TextBox>(form, "RuleAddress").Text = "example.org/work";
-        Find<ComboBox>(form,"RuleTarget").SelectedIndex = 0;
+        Check(form.WindowStyle == WindowStyle.None && editor.WindowStyle == WindowStyle.None, "borderless dialogs");
+        ((MenuItem)Find<Button>(form,"RuleTarget").ContextMenu.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Check(Find<CheckBox>(form,"Private").IsEnabled && Find<CheckBox>(form,"Private").IsChecked == false, "private switch off");
+        RenderDialog(form,Path.Combine(output,"rule-off.png"));
         Find<CheckBox>(form,"Private").IsChecked = true;
         RenderDialog(form,Path.Combine(output,"rule.png"));
         Click(form,"Save");
         Check(draft.Routes.Count == 1 && draft.Routes[0].Private && !draft.Routes[0].Exact, "rule editor add");
         form = picker.RuleEditor(editor, draft.Routes[0], draft, draft.Choices(available));
         Find<TextBox>(form,"RuleAddress").Text = "example.org/work/project";
-        Find<CheckBox>(form,"PageOnly").IsChecked = true;
-        Find<ComboBox>(form,"RuleTarget").SelectedIndex = 1;
+        Click(form,"PageOnly");
+        Check((bool)Find<Button>(form,"PageOnly").Tag && !(bool)Find<Button>(form,"Branch").Tag, "scope segmented state");
+        ((MenuItem)Find<Button>(form,"RuleTarget").ContextMenu.Items[2]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Check(!Find<CheckBox>(form,"Private").IsEnabled && Find<CheckBox>(form,"Private").IsChecked == false, "private switch unavailable");
+        RenderDialog(form,Path.Combine(output,"rule-disabled.png"));
+        ((MenuItem)Find<Button>(form,"RuleTarget").ContextMenu.Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Click(form,"Save");
         Check(draft.Routes.Single().Exact && draft.Routes[0].Path == "/work/project" &&
             draft.Routes[0].Target.EndsWith("|Profile 2"), "edit target and scope");
@@ -152,6 +217,8 @@ internal static partial class Checks
         var buttons = Buttons((FrameworkElement)picker.Content).Where(x => x.Tag is string).ToList();
         Check(buttons.Count == 3 && AutomationProperties.GetName(buttons[0]).Contains("Дизайн") &&
             AutomationProperties.GetAcceleratorKey(buttons[0]) == "1", "visible order and new number");
+        Check(((TextBlock)((Border)LogicalTreeHelper.FindLogicalNode(buttons[0],"ShortcutNumber")).Child).Text == "1",
+            "visible badge reassigned after hiding and reordering");
         var target = Preferences.Resolve(stored.Routes[0], items);
         Check(target == items[2], "resolve after reorder");
         target.Entry.Hidden = true;
@@ -204,12 +271,13 @@ internal static partial class Checks
         bool blocked = false;
         try { plain.Command(link, null, true); } catch (NotSupportedException) { blocked = true; }
         Check(blocked, "unknown browser never downgrades private request");
+        ThemeTests(output,chrome);
         SettingsUi(temp,output,chrome,plain);
         string file = Path.Combine(temp,"saved-rule.json");
         var available = new List<Browser> { chrome, plain };
         var picker = new LinkPicker(link, new Uri(link), available, false, file);
         var menu = picker.ScopeMenu();
-        ((MenuItem)menu.Items[4]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        ((MenuItem)menu.Items[2]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         var selected = new Preferences().Choices(available)[0];
         Captured(temp, delegate { picker.Open(selected, true); }, "--incognito","--profile-directory=Profile 1","--",link);
         Preferences saved = Preferences.Load(file);
