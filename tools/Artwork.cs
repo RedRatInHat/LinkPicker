@@ -51,19 +51,24 @@ internal static class Artwork
         }
         const string url = "https://redratinhat.com/products/";
         var picker = new LinkPicker(setup ? null : url, setup ? null : new Uri(url), demo, dark);
-        var root = (FrameworkElement)picker.Content;
-        root.Measure(new Size(Double.PositiveInfinity,Double.PositiveInfinity));
-        root.Arrange(new Rect(new Point(), root.DesiredSize));
+        picker.CheckDefaults=()=>LinkDefaults.None;
+        bool first;
+        Window view=setup ? picker.StandaloneSettings(false,out first) : picker;
+        var root = (FrameworkElement)view.Content;
+        var bounds=setup ? new Size(view.Width,view.Height) : new Size(Double.PositiveInfinity,Double.PositiveInfinity);
+        root.Measure(bounds);
+        root.Arrange(new Rect(new Point(),setup ? bounds : root.DesiredSize));
         root.UpdateLayout();
         var visual = new DrawingVisual();
-        double w = root.ActualWidth + 44, h = root.ActualHeight + 30;
+        double w = root.ActualWidth + root.Margin.Left + root.Margin.Right, h = root.ActualHeight + root.Margin.Top + root.Margin.Bottom;
         using (var dc=visual.RenderOpen())
         {
-            dc.DrawRectangle(picker.Background, null, new Rect(0,0,w,h));
-            dc.DrawRectangle(new VisualBrush(root), null, new Rect(22,16,root.ActualWidth,root.ActualHeight));
+            dc.DrawRectangle(view.Background, null, new Rect(0,0,w,h));
+            dc.DrawRectangle(new VisualBrush(root), null, new Rect(root.Margin.Left,root.Margin.Top,root.ActualWidth,root.ActualHeight));
         }
         var bitmap = new RenderTargetBitmap((int)(w*2), (int)(h*2), 192,192, PixelFormats.Pbgra32);
         bitmap.Render(visual);
+        if (setup) view.Close();
         picker.Close();
         return bitmap;
     }

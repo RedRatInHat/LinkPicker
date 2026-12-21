@@ -97,11 +97,18 @@ internal static class Installation
         SHChangeNotify(0x08000000,0,IntPtr.Zero,IntPtr.Zero);
     }
 
-    internal static bool OtherWindows()
+    internal static bool OtherWindows(bool visibleOnly=false)
     {
         using (var me = Process.GetCurrentProcess())
             foreach (var process in Process.GetProcessesByName(me.ProcessName))
-                using (process) if (process.Id != me.Id && process.SessionId == me.SessionId) return true;
+                using (process)
+                try
+                {
+                    if (process.Id!=me.Id && process.SessionId==me.SessionId && (!visibleOnly || process.MainWindowHandle!=IntPtr.Zero) &&
+                        String.Equals(process.MainModule.FileName,Exe,StringComparison.OrdinalIgnoreCase)) return true;
+                }
+                catch (InvalidOperationException) { }
+                catch (System.ComponentModel.Win32Exception) { }
         return false;
     }
 
@@ -147,7 +154,7 @@ internal sealed partial class LinkPicker
     private static string RemoveLabel { get { return T("Удалить приложение","Uninstall app"); } }
     private static string ChooseDefault { get { return T("Сначала назначьте другой браузер для HTTP и HTTPS, затем повторите попытку.","Choose another default for HTTP and HTTPS first, then try again."); } }
 
-    private void InstallationControls(Window window, StackPanel list)
+    private void InstallationControls(Window window, StackPanel list, Action refreshDefaults)
     {
         if (Installation.Portable && !Packaged)
         {
@@ -165,6 +172,8 @@ internal sealed partial class LinkPicker
                     if (!register && Installation.DefaultHandler) { MessageBox.Show(window,ChooseDefault,AppTitle); return; }
                     Installation.Toggle(register);
                     refresh();
+                    refreshDefaults();
+                    if (register && CheckDefaults()!=LinkDefaults.Both) OpenDefaults(window);
                 }
                 catch (Exception) { MessageBox.Show(window,T("Не удалось изменить регистрацию. Проверьте, не зарегистрирована ли другая копия.","Registration failed. Check whether another copy is registered."),AppTitle); }
             });
@@ -184,6 +193,7 @@ internal sealed partial class LinkPicker
     internal Window ConfirmRemoval(Window owner)
     {
         var dialog = Dialog(owner,T("Удалить LinkPicker?","Uninstall LinkPicker?"),520,350);
+        dialog.Tag=RemovalDialog;
         var root = new DockPanel { Margin = new Thickness(20,16,20,16) };
         DialogHead(dialog,root);
         var status = Note("");
@@ -192,17 +202,22 @@ internal sealed partial class LinkPicker
             T("Откроется список установленных приложений Windows. Найдите LinkPicker и выберите «Удалить».","Windows will open Installed apps. Find LinkPicker and choose Uninstall.") :
             T("Будут удалены эта копия LinkPicker, её настройки, правила и регистрация в Windows. Другие файлы и экспортированные настройки сохранятся.","This removes this copy of LinkPicker, its settings, saved rules and browser registration. Other files and exported settings are kept.")));
         if (!Packaged) body.Children.Add(Note(Installation.Exe));
+        body.Children.Add(Note(T("Подключения к агентам будут отключены. Записи, изменённые вручную, сохранятся.",
+            "Agents will be disconnected. Manually edited entries will be kept.")));
         body.Children.Add(status);
         root.Children.Add(DialogActions(dialog,RemoveLabel,delegate {
             try
             {
+                if (!Packaged && Installation.DefaultHandler) { status.Text = ChooseDefault; Process.Start(new ProcessStartInfo("ms-settings:defaultapps") {UseShellExecute=true}); return; }
+                if (!Packaged && Installation.OtherWindows(true)) { status.Text = T("Закройте остальные окна LinkPicker и повторите попытку.","Close other LinkPicker windows and try again."); return; }
+                // Windows Settings can be dismissed. Keep the opt-out on cancellation.
+                if (!AgentLinks.Current.Value.Cleanup(null,!Packaged)) { status.Text=AgentError; return; }
                 if (Packaged) { Process.Start(new ProcessStartInfo("ms-settings:appsfeatures") { UseShellExecute = true }); dialog.Close(); return; }
-                if (Installation.DefaultHandler) { status.Text = ChooseDefault; Process.Start(new ProcessStartInfo("ms-settings:defaultapps") {UseShellExecute=true}); return; }
-                if (Installation.OtherWindows()) { status.Text = T("Закройте остальные окна LinkPicker и повторите попытку.","Close other LinkPicker windows and try again."); return; }
+                if (!System.Threading.SpinWait.SpinUntil(()=>!Installation.OtherWindows(),1200)) { status.Text = T("Закройте остальные окна LinkPicker и повторите попытку.","Close other LinkPicker windows and try again."); return; }
                 Installation.StartRemoval();
                 dialog.Close();
                 owner.Close();
-                Close();
+                if (owner!=this && IsVisible) Close();
             }
             catch (Exception) { status.Text = T("Не удалось начать удаление. Проверьте папку приложения.","Uninstall could not start. Check the app folder."); }
         }));

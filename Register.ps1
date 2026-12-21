@@ -15,6 +15,14 @@ $regName = 'LinkPicker'
 $entry = $user.OpenSubKey($registered)
 $command = '"' + $app + '" "%1"'
 $previous = [Microsoft.Win32.Registry]::GetValue("HKEY_CURRENT_USER\$class\shell\open\command", '', $null)
+$uninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\RedRatInHat.LinkPicker'
+$uninstallCommand = '"' + $app + '" --uninstall'
+$existingUninstall = $user.OpenSubKey($uninstallKey)
+if ($existingUninstall) {
+    try {
+        if ($existingUninstall.GetValue('UninstallString') -ne $uninstallCommand) { throw 'Another installation owns the uninstall entry.' }
+    } finally { $existingUninstall.Dispose() }
+}
 if ($previous -and $previous -ne $command) { throw 'Another handler owns LinkPicker.WebLink.' }
 if ($entry -and $entry.GetValue($regName) -and $entry.GetValue($regName) -ne $cap) { throw 'This registration belongs to another application.' }
 if (Test-Path -LiteralPath $install) {
@@ -61,6 +69,11 @@ Set-LinkPickerValue $cap 'ApplicationDescription' $description
 Set-LinkPickerValue "$cap\URLAssociations" 'http' $prog
 Set-LinkPickerValue "$cap\URLAssociations" 'https' $prog
 Set-LinkPickerValue $registered $regName $cap
+Set-LinkPickerValue $uninstallKey 'UninstallString' $uninstallCommand
+Set-LinkPickerValue $uninstallKey 'DisplayName' 'LinkPicker'
+Set-LinkPickerValue $uninstallKey 'Publisher' 'Red Rat in Hat'
+Set-LinkPickerValue $uninstallKey 'DisplayIcon' ('"' + $app + '",0')
+Set-LinkPickerValue $uninstallKey 'DisplayVersion' ([Diagnostics.FileVersionInfo]::GetVersionInfo($app).FileVersion)
 if ($entry -and $entry.GetValue('Выбор браузера') -eq $cap) {
     $key = $user.OpenSubKey($registered, $true)
     try { $key.DeleteValue('Выбор браузера', $false) } finally { $key.Dispose() }
@@ -80,4 +93,4 @@ if (-not ('LinkPickerRegistration' -as [type])) {
     Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public static class LinkPickerRegistration{[DllImport("shell32.dll")]public static extern void SHChangeNotify(int evt,uint flags,IntPtr item1,IntPtr item2);}'
 }
 [LinkPickerRegistration]::SHChangeNotify(0x08000000,0,[IntPtr]::Zero,[IntPtr]::Zero)
-Write-Output "Registered $app. Select LinkPicker for HTTP and HTTPS in Windows Settings."
+Write-Output "Registered $app. Open LinkPicker from Start. If Windows Settings opens, confirm HTTP and HTTPS there."

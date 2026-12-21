@@ -49,6 +49,99 @@ internal static partial class Checks
             foreach (Button b in Buttons(VisualTreeHelper.GetChild(node,i))) yield return b;
     }
 
+    static void DefaultsChecks(string temp,string output)
+    {
+        const string app="LinkPicker.WebLink", other="Other.ProgID", package="Example_123!LinkPicker";
+        Check(LinkPicker.ResolveDefaults(app,app.ToUpperInvariant(),app)==LinkDefaults.Both &&
+            LinkPicker.ResolveDefaults(package,package,package)==LinkDefaults.Both,"desktop or MSIX owns both schemes");
+        Check(LinkPicker.ResolveDefaults(app,app,other)==LinkDefaults.Http &&
+            LinkPicker.ResolveDefaults(app,other,app)==LinkDefaults.Https,"protocols checked independently");
+        Check(LinkPicker.ResolveDefaults(app,null,app)==LinkDefaults.Unknown &&
+            LinkPicker.ResolveDefaults(null,app,app)==LinkDefaults.Unregistered,"avoid automatic redirects on missing data");
+        Check(LinkPicker.ResolveDefaults(Installation.PortableProg,app,app)==LinkDefaults.None,
+            "desktop default does not count as portable");
+        var clients=new List<AgentClient>();
+        var apps=new List<Browser>{new Browser{Name="Demo",FileName=Path.Combine(temp,"demo.exe")}};
+        foreach (var state in new[] { LinkDefaults.None, LinkDefaults.Http, LinkDefaults.Https, LinkDefaults.Both,
+                                      LinkDefaults.Unknown, LinkDefaults.Unregistered })
+        {
+            var links=new AgentLinks(Path.Combine(temp,"default-"+state),Installation.Exe,clients);
+            int calls=0;
+            var current=state;
+            foreach (var mode in new[]{"setup","first","repeat"})
+            {
+                var host=new LinkPicker(null,null,apps,true) {Connections=links,CheckDefaults=()=>current,LaunchDefaults=()=>calls++};
+                bool first;
+                var view=host.StandaloneSettings(mode!="setup",out first);
+                Check(first==(mode=="first") && (mode!="setup" || !File.Exists(links.Ledger)),"first interactive start only "+mode);
+                host.OnFirstDisplay(view,first);
+                bool prompt=state==LinkDefaults.None || state==LinkDefaults.Http || state==LinkDefaults.Https;
+                Check(calls==(prompt && mode!="setup" ? 1 : 0),"automatic redirect only once for missing associations "+state);
+                if (state==LinkDefaults.Both)
+                {
+                    Check(Find<TextBox>(view,"ProfileSearch")!=null &&
+                        LogicalTreeHelper.FindLogicalNode(view,"WindowsSettings")==null,"already configured opens profiles directly");
+                    if (mode=="first") RenderDialog(view,Path.Combine(output,"start-ready.png"));
+                    Click(view,"GeneralTab");
+                }
+                var card=Find<Border>(view,"DefaultCard");
+                Check((card.Visibility==Visibility.Visible)==(prompt || state==LinkDefaults.Unknown),"appropriate retry card "+state);
+                string text=Find<TextBlock>(view,"DefaultStatus").Text;
+                if (state==LinkDefaults.Http) Check(text.Contains("HTTPS") && !text.Replace("HTTPS","").Contains("HTTP"),"only HTTPS needed");
+                if (state==LinkDefaults.Https) Check(text.Contains("HTTP") && !text.Contains("HTTPS"),"only HTTP needed");
+                if (mode=="first" && state==LinkDefaults.Http)
+                {
+                    RenderDialog(view,Path.Combine(output,"start-partial.png"));
+                    Find<CheckBox>(view,"NearCursor").IsChecked=true;
+                    current=LinkDefaults.Both;
+                    Click(view,"ProfilesTab");
+                    Click(view,"GeneralTab");
+                    Check(Find<Border>(view,"DefaultCard").Visibility==Visibility.Collapsed &&
+                        Find<CheckBox>(view,"NearCursor").IsChecked==true,"completion clears the prompt without dropping the draft");
+                    current=state;
+                }
+                view.Close();
+                host.Close();
+            }
+        }
+    }
+
+    static void SourceChecks()
+    {
+        string supplied;
+        Uri result;
+        Check(LinkPicker.TryRequest(new[] { link }, out result, out supplied) &&
+            supplied == null && result.OriginalString == link, "ordinary Windows URL request");
+        Check(LinkPicker.TryRequest(new[] { "--source", "Telegram.EXE", link }, out result, out supplied) &&
+            result.OriginalString == link && SourceApp.Detect(supplied) == "telegram", "explicit source wins, preserves URL");
+        foreach (var args in new[] {
+            new[] { "--source", "", link }, new[] { "--source", @"C:\Demo.exe", link },
+            new[] { "--source", "demo", "file:///C:/test" }, new[] { link, "--source", "demo" },
+            new[] { "--source", "demo", link, link }, new[] { "--other", "demo", link }
+        }) Check(!LinkPicker.TryRequest(args, out result, out supplied), "invalid source or URL arguments");
+
+        Check(SourceApp.Resolve(new[] { "Slack.exe", "Discord.exe" }, () => "Telegram") == "slack",
+            "nearest parent before foreground");
+        Check(SourceApp.Resolve(new[] { "rundll32", "LinkPicker.Portable.exe", "Discord" },
+            delegate { throw new Exception("unnecessary fallback"); }) == "discord", "skip launcher ancestors");
+        Check(SourceApp.Resolve(new[] { "RuntimeBroker.exe", "other" }, () => "Outlook.exe") == "outlook",
+            "stop at shared Windows broker and consult foreground");
+        Check(SourceApp.Resolve(new string[0], () => "Telegram.exe") == "telegram", "foreground fallback");
+        Check(SourceApp.Resolve(new[] { "explorer" }, () => "LinkPicker") == null &&
+            SourceApp.Resolve(new string[0], () => null) == null, "no meaningful source");
+        Check(SourceApp.Resolve(new string[0], delegate { throw new ArgumentException(); }) == null,
+            "vanished foreground process");
+
+        var exe = Assembly.GetExecutingAssembly().Location;
+        using (var probe = Process.Start(new ProcessStartInfo(exe, "--test-source") {
+            UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true }))
+        {
+            Check(probe.WaitForExit(10000) && probe.ExitCode == 0 &&
+                probe.StandardOutput.ReadToEnd().Trim() == SourceApp.Normalize(Path.GetFileName(exe)),
+                "live Windows parent resolution from a child process");
+        }
+    }
+
     static void LogInstalled()
     {
         foreach (string scheme in new[]{"https","http"})
@@ -191,22 +284,35 @@ internal static partial class Checks
             return 0;
         }
         Console.OutputEncoding = Encoding.UTF8;
+        if (args.Length==3 && args[0]=="--mcp" && args[1]=="test0")
+            return AgentServer.Run(args, new AgentLinks(Environment.CurrentDirectory, Installation.Exe,
+                new List<AgentClient>{new AgentClient{Id="test0"}}));
+        if (args.Length == 1 && args[0] == "--test-source")
+        {
+            Console.WriteLine(SourceApp.Detect(null));
+            return 0;
+        }
         string output = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
         string temp = Path.Combine(output,"fixture-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
         try
         {
+            SourceChecks();
             LogInstalled();
             Check(LinkPicker.DefaultSettings().StartsWith("ms-settings:defaultapps"), "settings target");
             foreach (string culture in new[] {"en-US", "ru-RU"})
             {
                 Thread.CurrentThread.CurrentUICulture = new CultureInfo(culture);
-                var setup = new LinkPicker(null, null);
-                Capture(setup, Path.Combine(temp, "setup.png"));
-                string name = AutomationProperties.GetName(Buttons((FrameworkElement)setup.Content).Single(b => b.Name == "WindowsSettings"));
+                var setup = new LinkPicker(null, null, new List<Browser>(),true) { CheckDefaults=()=>LinkDefaults.None };
+                bool first;
+                var window=setup.StandaloneSettings(false,out first);
+                RenderDialog(window, Path.Combine(temp, "setup.png"));
+                string name = AutomationProperties.GetName(Find<Button>(window,"WindowsSettings"));
                 Check(name == (culture == "en-US" ? "Open Windows Settings" : "Открыть настройки Windows"), "localized setup");
+                window.Close();
                 setup.Close();
             }
+            DefaultsChecks(temp,output);
             LanguageChecks(temp,output);
             Tests(temp,output);
             Console.WriteLine("Passed {0} checks",checks);

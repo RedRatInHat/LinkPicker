@@ -12,6 +12,7 @@ internal sealed partial class LinkPicker
     private void GeneralPage(Window window, DockPanel page, Preferences draft, List<Browser> available, List<Destination> options)
     {
         var list = ItemsPanel(page);
+        var refreshDefaults = DefaultCard(window,list);
         var near = new CheckBox { Name = "NearCursor", Content = T("Открывать окно выбора у курсора", "Show the picker near the cursor"),
             IsChecked = draft.NearCursor, Foreground = text, FontSize = 14, Height = 30,
             HorizontalContentAlignment = HorizontalAlignment.Stretch };
@@ -79,7 +80,7 @@ internal sealed partial class LinkPicker
             "Imported settings replace your current settings only after you save. Use trusted files.")));
         status.Foreground = text;
         list.Children.Add(status);
-        InstallationControls(window,list);
+        InstallationControls(window,list,refreshDefaults);
     }
 
     internal Window ImportReview(Window owner, Preferences imported, List<Entry> candidates, List<Destination> local)

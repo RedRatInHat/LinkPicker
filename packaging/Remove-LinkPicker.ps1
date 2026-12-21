@@ -58,7 +58,7 @@
         if (-not $parent.WaitForExit(20000)) { return }
         if (-not (Test-LinkPickerFile $app $env:LP_REMOVE_HASH) -or (Test-LinkPickerDefault $prog)) { return }
         if ([Microsoft.Win32.Registry]::GetValue("HKEY_CURRENT_USER\$class\shell\open\command",'','') -ne $owned) { return }
-        if (Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($app)) -ErrorAction SilentlyContinue) { return }
+        if (Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($app)) -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $app }) { return }
         $user = [Microsoft.Win32.Registry]::CurrentUser
         if ($owned -eq $command) {
             $key = $user.OpenSubKey('Software\RegisteredApplications',$true)
@@ -81,6 +81,13 @@
             if ($empty) { $user.DeleteSubKey($scope,$false) }
         }
         if (-not $portable) {
+            $uninstall = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\RedRatInHat.LinkPicker'
+            $entry = $user.OpenSubKey($uninstall)
+            if ($entry) {
+                try { $matchesCommand = $entry.GetValue('UninstallString') -eq ('"' + $app + '" --uninstall') }
+                finally { $entry.Dispose() }
+                if ($matchesCommand) { $user.DeleteSubKey($uninstall,$false) }
+            }
             $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'LinkPicker.lnk'
             if (Test-Path -LiteralPath $shortcut -PathType Leaf) {
                 Assert-LinkPickerPath $shortcut

@@ -15,7 +15,7 @@ Open links from Windows apps in the browser and profile you want. Choose each ti
 
 1. Download the **windows-x64** ZIP from [GitHub Releases](https://github.com/RedRatInHat/LinkPicker/releases) or build it below. Extract the entire archive. The GitHub build is unsigned.
 2. Run **Register.ps1** from the extracted directory in PowerShell. This installs the chooser for your Windows user only. Close any open chooser windows before updating.
-3. Run **LinkPicker.exe** without arguments and select **Open Windows Settings**. Set HTTP and HTTPS to LinkPicker. You can also find it under **Settings → Apps → Default apps**.
+3. Open **LinkPicker** from Start. The first launch registers [supported agents](#agent-connections) with an **Undo** option. If either HTTP or HTTPS still needs a default, LinkPicker opens its Windows settings page once. Confirm LinkPicker for the remaining link types there. You can return through **General → Open Windows Settings**. If both are already set, Start goes straight to LinkPicker settings.
 4. Click a link in an email or chat app that uses Windows defaults. Pick a row or press **1–9**. Use **↑ / ↓**, **Home**, **End** and **Enter** for longer lists. **Esc** cancels.
 
 For a quick preview, run the executable with a URL as its only argument. Registration is optional for this test.
@@ -44,7 +44,9 @@ An exact page wins, followed by the most specific section and then the site. **/
 
 In **Settings → Rules**, click **+** and switch on **Always ask** for a section to override a site-wide rule. Choose a **Source app** such as Telegram, Discord, Slack, Outlook or Teams, or type the process name. Enter a path or turn on **All links from this app**. When the path and rule type are identical, an app-specific rule wins. An app-wide rule applies after rules for specific addresses.
 
-LinkPicker estimates the source from the foreground window at startup. Background launches and focus changes can cause mistakes. If the source is unknown, only rules without an app condition apply.
+LinkPicker uses the source supplied by the calling app first. Otherwise, it checks the parent process and its ancestors, then the foreground window at launch. Windows can launch links through a shared process, and focus can change. If the source is unknown, **the regular picker opens and all rules are skipped**, including site-wide rules. Leave the source blank in the rule tester to preview this case.
+
+An integration can pass a process name explicitly, for example `LinkPicker.exe --source Telegram.exe "https://example.org/work"`. The name is a routing hint and does not verify the caller's identity.
 
 Click the **magnifying glass** beside the plus sign and paste a URL. Change the source to see which rule, profile and mode would be used or why the picker would appear. The check includes unsaved changes and never opens or stores the test URL.
 
@@ -63,9 +65,19 @@ The down arrow opens a file for review. Match each imported profile to a profile
 - LinkPicker passes the original URL to the browser you select. It exits after each choice. No account, telemetry, browser extension or background service.
 - Links handled internally by a browser, embedded web view or app can skip the Windows default handler.
 
+## Agent connections
+
+The first standalone launch of this build registers a local MCP server in detected Codex, VS Code, Claude Code, Cursor and OpenCode user settings. **Undo** reverses just that launch. Opening a URL or starting the MCP server skips registration. Run `LinkPicker.exe --setup` for setup without automatic connections. In **Settings → Agents**, changes apply immediately. Some clients need a restart or a trust prompt.
+
+**Registered** means the client has a launch command. **Connected** appears during an active MCP session. To check all registrations, run `LinkPicker.exe --agent-status` with output redirected to a pipe.
+
+Connected agents can inspect and operate LinkPicker windows, read full links on request, open a profile directly, edit rules and transfer preferences. The server runs over standard input and output for the client session. No listening network port or background service is installed. See [the tool reference and limitations](docs/agents.md).
+
+Use the built-in uninstall action or the registered desktop uninstaller to disconnect managed clients. Disconnect agents before moving a portable copy or removing the Store app through Windows. A stopped app cannot observe a file deletion. User-edited entries are preserved.
+
 ## Portable
 
-Extract **portable-x64.zip** to a writable folder and run **LinkPicker.Portable.exe**. No installer or admin rights are required. Open **Settings → General → Register with Windows** to list this copy as a browser. Select **LinkPicker Portable** for HTTP and HTTPS in Windows Settings. Before moving the folder, switch defaults and remove its registration.
+Extract **portable-x64.zip** to a writable folder and run **LinkPicker.Portable.exe**. No installer or admin rights are required. Open **Settings → General → Register with Windows** to list this copy as a browser. LinkPicker opens Windows Settings so you can confirm **LinkPicker Portable** for HTTP and HTTPS. Before moving the folder, switch defaults and remove its registration.
 
 The EXE stays where you put it. Settings live in **%LOCALAPPDATA%\LinkPicker\portable.json**. Manually added browsers use **portable-browsers.txt** in that folder. Personal preferences stay on this PC. Use the export and import controls to move settings.
 

@@ -10,15 +10,21 @@ Private parameters can be visible on screen. The copy icon and **Ctrl+C** place 
 
 When you save a choice or edit settings, LinkPicker stores browser and profile identifiers, display names, order, visibility and rules locally in %LOCALAPPDATA%\LinkPicker\settings.json for the desktop edition. MSIX may redirect this file into the app's local storage. Rules contain the selected host, path, destination and private mode. A path can include personal information. Query strings, fragments and URL credentials are excluded from rules. Matching links open automatically. Remove rules under **Settings → Rules**.
 
-For app-specific routing, LinkPicker checks the process name of the foreground window at startup. It keeps no source history. Only source names you choose in rules are saved. An **Always ask** rule opens the picker. Test links stay in memory while the tester is open. The optional JSON export contains your settings, including local paths and source rules. Keep this file private.
+LinkPicker uses the app name supplied at launch or a temporary Windows process snapshot to check the parent chain. It can also check the foreground window's process name. If the source is unknown, LinkPicker skips all rules and opens the picker. It keeps no source history. Only source names you choose in rules are saved. An **Always ask** rule opens the picker. Test links stay in memory while the tester is open. The optional JSON export contains your settings, including local paths and source rules. Keep this file private.
 
 The language selection is stored locally. Portable settings and added browser paths use portable.json and portable-browsers.txt in the LinkPicker folder under LocalAppData. Registering with Windows adds an optional per-user HTTP and HTTPS handler. Uninstall app in Settings removes the selected desktop edition and its local preferences. Exported files remain where you saved them. For the Store edition Windows manages removal.
+
+### Agent connections
+
+On the first standalone launch, LinkPicker checks local installation paths and adds a local MCP entry to supported clients' user configurations. It reads those files locally to avoid overwriting existing entries. It saves binding IDs and cleanup information in an edition-specific file under LocalAppData. It keeps no copy of client configurations. **Undo** reverses the initial connections. **Settings → Agents** controls each connection. Launch with `--setup` to skip automatic registration.
+
+Connected agents can see host names, request full URLs (including private parameters), read profile labels and rules, use the copy action, change preferences and open links. Consider which clients you trust with this data. Their processing, logging and cloud policies apply. LinkPicker itself does not send this information to the publisher. A separately configured manual `--mcp` connection must be removed in its client.
 
 For questions, email [contact@redratinhat.com](mailto:contact@redratinhat.com). Please omit private links and account names when reporting issues.
 
 ## Конфиденциальность
 
-Для правил по приложению LinkPicker проверяет имя процесса активного окна при запуске. История источников не ведётся. Сохраняются только имена приложений, явно заданные в правилах. Правило «Всегда спрашивать» возвращает окно выбора. Адрес для проверки остаётся в памяти на время работы окна проверки. При экспорте файл JSON содержит настройки, включая локальные пути и правила по приложениям. Храните его в надёжном месте.
+LinkPicker использует имя приложения, переданное при запуске, или проверяет цепочку родительских процессов по временному снимку списка процессов Windows. Также он может проверить имя процесса активного окна. Если источник неизвестен, LinkPicker пропускает все правила и показывает окно выбора. История источников не ведётся. Сохраняются только имена приложений, явно заданные в правилах. Правило «Всегда спрашивать» возвращает окно выбора. Адрес для проверки остаётся в памяти на время работы окна проверки. При экспорте файл JSON содержит настройки, включая локальные пути и правила по приложениям. Храните его в надёжном месте.
 
 LinkPicker работает на компьютере. Приложение не требует учётной записи, не отправляет телеметрию, не хранит историю переходов и не обращается к серверам издателя.
 
@@ -31,5 +37,11 @@ LinkPicker работает на компьютере. Приложение не
 При сохранении выбора или настроек LinkPicker записывает идентификаторы браузеров и профилей, их отображаемые имена, порядок, видимость и правила в %LOCALAPPDATA%\LinkPicker\settings.json. В версии MSIX Windows может перенаправить файл в локальную папку приложения. В правиле сохраняются сайт, выбранный путь, браузер, профиль и режим открытия. Путь может содержать личные данные. Параметры запроса, фрагмент и реквизиты входа в правила не попадают. Подходящие ссылки открываются автоматически. Правила можно удалить в разделе «Настройки → Правила».
 
 Выбор языка хранится локально. Переносная версия сохраняет настройки и пути к добавленным браузерам в portable.json и portable-browsers.txt в папке LinkPicker внутри LocalAppData. Регистрация обработчика HTTP и HTTPS для текущего пользователя Windows выполняется по желанию. Кнопка «Удалить приложение» удаляет выбранную версию и её настройки. Экспортированные файлы остаются на месте. Удалением версии из Store управляет Windows.
+
+### Подключение к агентам
+
+При первом самостоятельном запуске LinkPicker проверяет локальные пути установки и добавляет запись MCP в пользовательские настройки поддерживаемых клиентов. Приложение читает эти файлы локально, чтобы сохранить существующие записи. В отдельном файле в LocalAppData остаются идентификаторы подключений и сведения для их удаления. Копии конфигураций клиентов не сохраняются. Кнопка **Отменить** убирает подключения первого запуска. Раздел **Настройки → Агенты** управляет каждым клиентом отдельно. Запуск с `--setup` пропускает автоподключение.
+
+Подключённые агенты видят имена сайтов, могут запросить полные ссылки с личными параметрами, читать названия профилей и правила, копировать ссылки, менять настройки и открывать страницы. Подключайте только клиентов, которым доверяете эти данные. У каждого клиента свои правила обработки данных, ведения журналов и передачи информации в облако. LinkPicker не отправляет эти сведения издателю. Если вы вручную добавили `--mcp` в отдельный клиент, отключите эту запись в самом клиенте.
 
 Связаться с Red Rat in Hat можно по адресу [contact@redratinhat.com](mailto:contact@redratinhat.com). Пожалуйста, не присылайте личные ссылки и имена аккаунтов.

@@ -56,7 +56,7 @@ internal sealed partial class LinkPicker
             foreach (string name in sources)
             {
                 string display = SourceApp.Label(name);
-                string note = name == sourceApp ? T("Активное окно при запуске", "Foreground window at launch") :
+                string note = name == sourceApp ? T("Источник этой ссылки", "Source of this link") :
                     display.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? null : name + ".exe";
                 menu.Items.Add(Option(display, note, AppIconShape, name == selected, delegate { field.Text = name + ".exe"; }));
             }
@@ -117,6 +117,7 @@ internal sealed partial class LinkPicker
             {
                 reason.Text = uri.UserInfo.Length != 0 ?
                     T("В адресе есть данные входа. Для него правила отключены.", "The URL contains user information. Automatic routing is disabled.") :
+                    process == null ? T("Источник неизвестен. Правила не применяются.", "Unknown source. Rules are skipped.") :
                     T("Для этого адреса и источника нет подходящего правила.", "No rule matches this address and source.");
                 return;
             }

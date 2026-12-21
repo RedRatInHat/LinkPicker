@@ -1,13 +1,9 @@
 using System;
-using System.Diagnostics;
-using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
@@ -19,19 +15,23 @@ internal sealed partial class LinkPicker
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int GetCurrentApplicationUserModelId(ref uint length, StringBuilder modelId);
 
+    private static string CurrentAppId()
+    {
+        uint size = 0;
+        if (GetCurrentApplicationUserModelId(ref size, null) != 122 || size <= 1 || size >= 4096) return null;
+        var id = new StringBuilder((int)size);
+        return GetCurrentApplicationUserModelId(ref size, id) == 0 ? id.ToString() : null;
+    }
+
     internal static string DefaultSettings()
     {
         const string page = "ms-settings:defaultapps";
-        uint size = 0;
-        if (GetCurrentApplicationUserModelId(ref size, null) == 122 && size > 1 && size < 4096)
-        {
-            var id = new StringBuilder((int)size);
-            if (GetCurrentApplicationUserModelId(ref size, id) == 0)
-                return page + "?registeredAUMID=" + Uri.EscapeDataString(id.ToString());
-        }
+        string id = CurrentAppId();
+        if (!String.IsNullOrEmpty(id)) return page + "?registeredAUMID=" + Uri.EscapeDataString(id);
         if (Installation.Portable)
             return Installation.RegisteredHere(Registry.CurrentUser,Installation.Exe) ?
                 page + "?registeredAppUser=" + Uri.EscapeDataString(Installation.PortableName) : page;
+        if (!Installation.Installed) return page;
         foreach (string name in new[] { "LinkPicker", "Выбор браузера" })
         {
             string key = Registry.GetValue(@"HKEY_CURRENT_USER\Software\RegisteredApplications", name, null) as string;
@@ -70,38 +70,5 @@ internal sealed partial class LinkPicker
     {
         return new TextBlock { Text = label, FontSize = 21, FontWeight = FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap, Foreground = text };
-    }
-
-    private void Setup(StackPanel root)
-    {
-        root.Children.Add(Heading(T("Выбор браузера для ссылок", "Choose where links open")));
-        root.Children.Add(new TextBlock {
-            Text = T("Выберите LinkPicker для HTTP и HTTPS в настройках Windows. Открывайте ссылки в нужном профиле и задавайте правила для сайтов и отдельных страниц.",
-                     "Set LinkPicker as the default for HTTP and HTTPS in Windows Settings. Choose a profile for each link or set rules for sites and pages."),
-            FontSize = 14, Foreground = muted, LineHeight = 21, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,7,0,18) });
-        var primary = new Button { Name = "WindowsSettings", Height = 46, Cursor = Cursors.Hand, FontSize = 14, FontWeight = FontWeights.SemiBold,
-            Foreground = SystemParameters.HighContrast ? SystemColors.HighlightTextBrush : Brushes.White,
-            BorderThickness = new Thickness(1), Template = ButtonTemplate(7), FocusVisualStyle = null };
-        var label = T("Открыть настройки Windows", "Open Windows Settings");
-        primary.Content = new TextBlock { Text = label, HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(primary,label);
-        Action refresh = delegate {
-            primary.Background = primaryFill;
-            primary.BorderBrush = primary.IsKeyboardFocused || primary.IsMouseOver ? text : primaryFill;
-        };
-        refresh();
-        primary.MouseEnter += delegate { refresh(); };
-        primary.MouseLeave += delegate { refresh(); };
-        primary.GotKeyboardFocus += delegate { refresh(); };
-        primary.LostKeyboardFocus += delegate { refresh(); };
-        primary.Click += delegate {
-            try { using (Process p = Process.Start(new ProcessStartInfo(DefaultSettings()) { UseShellExecute = true })) { } }
-            catch (Exception) { MessageBox.Show(this,T("Откройте «Параметры» → «Приложения» → «Приложения по умолчанию».","Open Settings → Apps → Default apps."),AppTitle); }
-        };
-        root.Children.Add(primary);
-        root.Children.Add(new TextBlock { Text = "Red Rat in Hat   /   Apache 2.0", FontSize = 12,
-            Foreground = muted, Margin = new Thickness(0,16,0,1) });
-        Content = root;
     }
 }

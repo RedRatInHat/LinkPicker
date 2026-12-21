@@ -26,18 +26,18 @@ internal static partial class Checks
             route.Target = "browser|" + route.Label;
             prefs.Put(route);
         }
-        Check(prefs.Match(new Uri("http://EXAMPLE.org/work/app?id=5#ok")) == page, "exact path before subtree");
-        Check(prefs.Match(new Uri("https://example.org/work/app/")) == project, "exact slash");
-        Check(prefs.Match(new Uri("https://example.org/work/app/sub")) == project, "longest branch");
-        Check(prefs.Match(new Uri("http://example.org/work/tasks")) == work, "host applies to HTTP too");
-        Check(prefs.Match(new Uri("https://example.org/work")) == work, "branch root");
-        Check(prefs.Match(new Uri("https://example.org/workshop")) == site, "segment boundary");
-        Check(prefs.Match(new Uri("https://example.org/Work")) == site, "path case");
-        Check(prefs.Match(new Uri("https://example.org/work%2Fapp")) == site, "encoded separator");
-        Check(prefs.Match(new Uri("https://example.org/work/../help")) == site, "canonical dot segments");
-        Check(prefs.Match(new Uri("https://example.org:8080/work")) == null, "port isolation");
-        Check(prefs.Match(new Uri("https://sub.example.org/work")) == null, "host isolation");
-        Check(prefs.Match(new Uri("https://login@example.org/work")) == null, "credentials prompt");
+        Check(prefs.Match(new Uri("http://EXAMPLE.org/work/app?id=5#ok"), "slack") == page, "exact path before subtree");
+        Check(prefs.Match(new Uri("https://example.org/work/app/"), "slack") == project, "exact slash");
+        Check(prefs.Match(new Uri("https://example.org/work/app/sub"), "slack") == project, "longest branch");
+        Check(prefs.Match(new Uri("http://example.org/work/tasks"), "slack") == work, "host applies to HTTP too");
+        Check(prefs.Match(new Uri("https://example.org/work"), "slack") == work, "branch root");
+        Check(prefs.Match(new Uri("https://example.org/workshop"), "slack") == site, "segment boundary");
+        Check(prefs.Match(new Uri("https://example.org/Work"), "slack") == site, "path case");
+        Check(prefs.Match(new Uri("https://example.org/work%2Fapp"), "slack") == site, "encoded separator");
+        Check(prefs.Match(new Uri("https://example.org/work/../help"), "slack") == site, "canonical dot segments");
+        Check(prefs.Match(new Uri("https://example.org:8080/work"), "slack") == null, "port isolation");
+        Check(prefs.Match(new Uri("https://sub.example.org/work"), "slack") == null, "host isolation");
+        Check(prefs.Match(new Uri("https://login@example.org/work"), "slack") == null, "credentials prompt");
         Check(Route.Parse("example.org/p?q=1", false) == null && Route.Parse("example.org/p#f", true) == null &&
             Route.Parse("https://login@example.org/", false) == null && Route.Parse("*.example.org", false) == null, "invalid saved patterns");
         Check(Route.Parse("ftp://example.org", false) == null, "non-web pattern");
@@ -50,7 +50,7 @@ internal static partial class Checks
         var replacement = Route.Parse("example.org/work", false);
         replacement.Target = "new";
         prefs.Put(replacement);
-        Check(prefs.Routes.Count == 4 && prefs.Match(new Uri("https://example.org/work/1")) == replacement, "replace only same scope");
+        Check(prefs.Routes.Count == 4 && prefs.Match(new Uri("https://example.org/work/1"), "slack") == replacement, "replace only same scope");
         string file = Path.Combine(temp, "prefs.json");
         prefs.Save(file);
         var stale = Preferences.Load(file);
@@ -62,7 +62,7 @@ internal static partial class Checks
         Check(conflict && Preferences.Load(file).Routes.Count == 3, "concurrent edit");
         File.WriteAllText(file, "{");
         var broken = Preferences.Load(file);
-        Check(broken.LoadFailed && broken.Match(new Uri(link)) == null, "damaged file asks");
+        Check(broken.LoadFailed && broken.Match(new Uri(link), "slack") == null, "damaged file asks");
         try { broken.Save(file); } catch (InvalidDataException) { }
         Check(File.ReadAllText(file) == "{", "no destructive recovery");
     }
@@ -273,6 +273,7 @@ internal static partial class Checks
         try { plain.Command(link, null, true); } catch (NotSupportedException) { blocked = true; }
         Check(blocked, "unknown browser never downgrades private request");
         ThemeTests(output,chrome);
+        AgentChecks(temp,output,chrome,plain);
         SettingsUi(temp,output,chrome,plain);
         Workflow(temp,output,chrome,plain);
         string file = Path.Combine(temp,"saved-rule.json");
@@ -286,14 +287,17 @@ internal static partial class Checks
         Check(saved.Routes.Count == 1 && saved.Routes[0].Private && saved.Routes[0].Path == "/a%20b" &&
             !File.ReadAllText(file).Contains("x=1") && !File.ReadAllText(file).Contains("#end"), "private scope without query or fragment");
         string child = "https://example.org/a%20b/details?v=2#new";
-        var auto = new LinkPicker(child, new Uri(child), available, false, file);
+        var unknown = new LinkPicker(child, new Uri(child), available, false, file);
+        Check(!unknown.TryAutoOpen(), "unknown caller never dispatches a matching private route");
+        unknown.Close();
+        var auto = new LinkPicker(child, new Uri(child), available, false, file, "slack", null);
         Captured(temp, delegate { Check(auto.TryAutoOpen(), "matching route opens"); }, "--incognito","--profile-directory=Profile 1","--",child);
         auto.Close();
         var missing = Route.Parse("example.org/a%20b/details",true);
         missing.Target = "missing|profile";
         saved.Put(missing);
         saved.Save(file);
-        var fallback = new LinkPicker(child, new Uri(child), available, false, file);
+        var fallback = new LinkPicker(child, new Uri(child), available, false, file, "slack", null);
         Check(!fallback.TryAutoOpen(), "unavailable exact rule blocks broader rule");
         fallback.Close();
     }

@@ -100,7 +100,11 @@ internal static partial class Checks
             Strings.Use("de");
             var restarted=new LinkPicker(null,null,dummy,false,path);
             Check(Strings.Current.Code=="zh-hant","language survives restart");
-            PressLocale(restarted,"en");
+            bool first;
+            var standalone=restarted.StandaloneSettings(false,out first);
+            PressLocale(standalone,"en");
+            Click(standalone,"Cancel");
+            Check(Strings.Current.Code=="zh-hant","standalone language preview cancels normally");
             restarted.Close();
         }
         finally { Thread.CurrentThread.CurrentUICulture=old; }

@@ -43,7 +43,12 @@ internal static partial class Checks
         Check(prefs.Match(new Uri("http://rrh.example/"), "slack") == null, "unrelated app");
         Check(prefs.Match(new Uri("http://example.org/"), "telegram") == site, "site over app default");
         Check(prefs.Match(uri, "Telegram.exe") == chat, "specific source breaks tie");
-        Check(prefs.Match(uri, "Slack") == work && prefs.Match(uri) == work, "ask exception and unknown source");
+        Check(prefs.Match(uri, "Slack") == work, "ask exception for any other known app");
+        Check(prefs.Match(uri, null) == null && prefs.Match(uri, " ") == null &&
+            prefs.Match(uri, @"C:\bad.exe") == null, "unknown or invalid caller skips all rules");
+        Check(prefs.Match(new Uri("https://example.org/"), null) == null &&
+            prefs.Match(new Uri("https://example.org/work/client"), null) == null,
+            "unknown caller skips global site and exact rules");
         Check(prefs.Match(new Uri("https://example.org/work/client"),"telegram") == page, "exact exception wins");
         Check(prefs.Match(new Uri("http://me@rrh.example/"), "telegram") == null, "credentials always manual");
         Check(Preferences.Resolve(work,options) == null, "ask rule never resolves a browser");
@@ -68,7 +73,7 @@ internal static partial class Checks
             "matching paths do not grant permission to route imported links");
         var local = draft.Choices(list);
         draft.BindImported(candidates,candidates.ToDictionary(e => e, e => local.Single(d => d.Entry.Id == e.Id)));
-        Check(draft.NearCursor && draft.Match(uri,"telegram").Private && draft.Match(uri).Ask, "import rules and placement");
+        Check(draft.NearCursor && draft.Match(uri,"telegram").Private && draft.Match(uri,"slack").Ask, "import rules and placement");
         Check(draft.Choices(list)[0].Name == "Проект" && draft.Choices(list)[2].Entry.Hidden, "import entries");
         Check(Preferences.Load(old).Routes.Count == 1, "import is a draft until save");
         string invalid = Path.Combine(temp,"invalid.json");
@@ -154,6 +159,9 @@ internal static partial class Checks
         Check(sim.Text == "telegram.exe" && result.Text.Contains("Личный") && result.Text.Contains("Инкогнито") &&
             why.Text.Contains("Telegram"), "tester uses detected source, draft and private mode");
         RenderDialog(tester,Path.Combine(output,"tester.png"));
+        sim.Clear();
+        Check(result.Text == "Откроется окно выбора" && why.Text.Contains("Правила не применяются"),
+            "tester explains unknown caller even for a matching address");
         sim.Text = "Discord.exe";
         Check(why.Text.Contains("Всегда спрашивать"), "tester explains ask");
         sim.Text = "Discord.exe.exe";
@@ -169,7 +177,7 @@ internal static partial class Checks
         var menu = Find<Button>(form,"SourceMenu").ContextMenu;
         MenuPreview(menu,Path.Combine(output,"source-menu.png"));
         ((MenuItem)menu.Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        Check(field.Text == "telegram.exe", "foreground application shortcut");
+        Check(field.Text == "telegram.exe", "source application shortcut");
         int originalCount = prefs.Routes.Count;
         field.Text = "Discord.exe.exe";
         Find<TextBox>(form,"RuleAddress").Text = "misspelling.example";
@@ -227,9 +235,9 @@ internal static partial class Checks
         var candidates = imported.Import(json);
         var choices = imported.Choices(other);
         var work = new Uri("https://example.org/");
-        Check(choices[0].Entry.Id == first && choices[0].Name == "Личный" && Preferences.Resolve(imported.Match(work),choices) == null,
+        Check(choices[0].Entry.Id == first && choices[0].Name == "Личный" && Preferences.Resolve(imported.Match(work,"slack"),choices) == null,
             "same profile directory on a second PC cannot inherit work alias or rule");
-        var picker = new LinkPicker(work.AbsoluteUri,work,other,true,null,null,imported);
+        var picker = new LinkPicker(work.AbsoluteUri,work,other,true,null,"slack",imported);
         Check(!picker.TryAutoOpen(), "pending import prompts");
         var dialog = picker.ImportReview(picker,imported,candidates,choices);
         RenderDialog(dialog,Path.Combine(output,"review-profiles.png"));
@@ -240,9 +248,9 @@ internal static partial class Checks
         menu.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent));
         ((MenuItem)menu.Items[2]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Click(dialog,"Save");
-        Check(imported.Match(work).Target == second && Preferences.Resolve(imported.Match(work),imported.Choices(other)).Original == "Работа",
+        Check(imported.Match(work,"slack").Target == second && Preferences.Resolve(imported.Match(work,"slack"),imported.Choices(other)).Original == "Работа",
             "confirmed local profile receives imported rule");
-        Check(imported.Match(uri,"telegram").PendingProfile != null && imported.Match(uri).Ask, "skipped profile stays manual even after remapping");
+        Check(imported.Match(uri,"telegram").PendingProfile != null && imported.Match(uri,"slack").Ask, "skipped profile stays manual even after remapping");
         string path = Path.Combine(temp,"reviewed.json");
         imported.SetOrder(imported.Choices(other));
         imported.Save(path);
@@ -251,7 +259,7 @@ internal static partial class Checks
         Check(pending.Private && Preferences.Resolve(pending,reopened.Choices(other)) == null, "pending rule remains manual across restarts");
         var again = new Preferences();
         var reimport = again.Import(path);
-        Check(reimport.Count == 3 && again.Match(work).Target != again.Match(uri,"telegram").Target,
+        Check(reimport.Count == 3 && again.Match(work,"slack").Target != again.Match(uri,"telegram").Target,
             "skipped and mapped profiles with the same original folder stay separate after re-export");
         var form = picker.RuleEditor(picker,pending,reopened,reopened.Choices(other));
         Click(form,"Save");
@@ -263,7 +271,7 @@ internal static partial class Checks
         var swapped = new Preferences();
         candidates = swapped.Import(json);
         swapped.BindImported(candidates,new Dictionary<Entry,Destination>{{candidates[0],choices[1]},{candidates[1],choices[0]}});
-        Check(swapped.Match(work).Target == second && swapped.Match(uri,"telegram").Target == first, "simultaneous profile swap does not cascade");
+        Check(swapped.Match(work,"slack").Target == second && swapped.Match(uri,"telegram").Target == first, "simultaneous profile swap does not cascade");
         picker.Close();
     }
 
@@ -285,7 +293,7 @@ internal static partial class Checks
         Captured(temp,delegate { picker.Open(rules.Choices(list)[0],true); }, "--incognito","--profile-directory=Profile 1","--",uri.AbsoluteUri);
         var saved = Preferences.Load(file);
         Check(saved.Routes.Count == 2 && saved.Match(uri,"telegram").Target == first && saved.Match(uri,"telegram").Private &&
-              saved.Match(uri,"slack").Target == second && !saved.Match(uri).Private, "quick save replaces Telegram exception alone");
+              saved.Match(uri,"slack").Target == second && !saved.Match(uri,"discord").Private, "quick save replaces Telegram exception alone");
         picker = new LinkPicker(uri.AbsoluteUri,uri,list,true,file,"Telegram",null);
         ((MenuItem)picker.ScopeMenu().Items[global]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Captured(temp,delegate { picker.Open(saved.Choices(list)[0],false); }, "--profile-directory=Profile 1","--",uri.AbsoluteUri);

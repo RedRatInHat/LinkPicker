@@ -8,6 +8,10 @@ $outDir = Join-Path $PSScriptRoot 'dist\portable'
 $options = @(
     '/nologo', '/optimize+', '/platform:x64', '/codepage:65001', '/warnaserror+',
     '/reference:System.Drawing.dll', '/reference:System.Xaml.dll', '/reference:System.Runtime.Serialization.dll',
+    '/reference:System.Web.Extensions.dll', '/reference:System.Runtime.WindowsRuntime.dll', '/reference:System.Runtime.dll',
+    '/reference:System.Runtime.InteropServices.WindowsRuntime.dll',
+    "/reference:$env:WINDIR\System32\WinMetadata\Windows.ApplicationModel.winmd",
+    "/reference:$env:WINDIR\System32\WinMetadata\Windows.Foundation.winmd",
     "/reference:$fw\WPF\WindowsBase.dll", "/reference:$fw\WPF\PresentationCore.dll",
     "/reference:$fw\WPF\PresentationFramework.dll", "/reference:$fw\WPF\UIAutomationTypes.dll",
     "/win32manifest:$src\LinkPicker.manifest", "/win32icon:$assets\LinkPicker.ico",
@@ -28,6 +32,7 @@ if ($TestOutput) {
     $sources += "$PSScriptRoot\tests\Features.cs"
     $sources += "$PSScriptRoot\tests\Workflow.cs"
     $sources += "$PSScriptRoot\tests\Languages.cs"
+    $sources += "$PSScriptRoot\tests\Agents.cs"
     if ($Artwork) { $sources += "$PSScriptRoot\tools\Artwork.cs" }
     $entry = if ($Artwork) { 'Artwork' } else { 'Checks' }
     $options += @('/target:exe', "/main:$entry", "/out:$TestOutput")

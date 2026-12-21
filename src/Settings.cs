@@ -89,13 +89,45 @@ internal sealed partial class LinkPicker
             CornerRadius = new CornerRadius(8), Padding = new Thickness(12,9,12,9), Margin = new Thickness(0,0,0,6), Child = content };
     }
 
+    private Window standalone;
+
+    internal Window StandaloneSettings(bool connect, out bool first)
+    {
+        first = connect && ConnectOnLaunch();
+        if (browsers == null) browsers = Browsers.Find("https");
+        int tab = HasAgentNotice ? 3 : CheckDefaults() == LinkDefaults.Both ? 0 : 2;
+        standalone = SettingsWindow(prefs.Draft(), browsers, tab);
+        standalone.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        standalone.ShowInTaskbar = true;
+        return standalone;
+    }
+
+    private void RunSettings(bool connect)
+    {
+        bool first;
+        var window = StandaloneSettings(connect, out first);
+        EventHandler shown = null;
+        shown = delegate {
+            window.ContentRendered -= shown;
+            if (prefs.LoadFailed) SettingsReadError(window);
+            OnFirstDisplay(window, first);
+        };
+        window.ContentRendered += shown;
+        using (var channel = new PickerChannel(this)) window.ShowDialog();
+    }
+
+    private void SettingsReadError(Window owner)
+    {
+        MessageBox.Show(owner, T("Ошибка чтения настроек. Файл сохранён без изменений.", "Settings could not be read. The file was left intact.") +
+            Environment.NewLine + settingsPath, AppTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
     private void ShowSettings()
     {
         if (settingsPath != null) prefs = Preferences.Load(settingsPath);
         if (prefs.LoadFailed)
         {
-            MessageBox.Show(this, T("Ошибка чтения настроек. Файл сохранён без изменений.", "Settings could not be read. The file was left intact.") +
-                Environment.NewLine + settingsPath, AppTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
+            SettingsReadError(this);
             return;
         }
         if (browsers == null || settingsPath != null) browsers = Browsers.Find(scheme ?? "https");
@@ -104,7 +136,7 @@ internal sealed partial class LinkPicker
         if (address != null) Fill(browsers);
     }
 
-    internal Window SettingsWindow(Preferences draft, List<Browser> available)
+    internal Window SettingsWindow(Preferences draft, List<Browser> available, int tab=0)
     {
         var options = draft.Choices(available);
         var window = Dialog(this, T("Настройки", "Settings"), 674, 560);
@@ -112,10 +144,10 @@ internal sealed partial class LinkPicker
         window.Closed += delegate {
             if (prefs != draft)
                 System.Threading.Thread.CurrentThread.CurrentUICulture = previous;
-            else if (System.Globalization.CultureInfo.CurrentUICulture.Name != previous.Name)
+            else if (address != null && System.Globalization.CultureInfo.CurrentUICulture.Name != previous.Name)
                 RenderPicker(browsers);
         };
-        RenderSettings(window,draft,available,options,0);
+        RenderSettings(window,draft,available,options,tab);
         return window;
     }
 
@@ -130,13 +162,15 @@ internal sealed partial class LinkPicker
             Strings.Use(code);
             RenderSettings(window,draft,available,options,currentTab);
         });
-        var tabs = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Columns = 3 };
+        var tabs = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Columns = 4 };
         DockPanel.SetDock(tabs, Dock.Top);
         root.Children.Add(tabs);
-        root.Children.Add(DialogActions(window, T("Сохранить", "Save"), delegate {
+        var actions = DialogActions(window, T("Сохранить", "Save"), delegate {
             draft.SetOrder(options);
             if (SaveSettings(draft, window)) window.Close();
-        }));
+        });
+        if (prefs.LoadFailed) actions.Children[1].IsEnabled = false;
+        root.Children.Add(actions);
         var page = new DockPanel { Margin = new Thickness(0,8,0,0) };
         root.Children.Add(page);
         Action<int> select = delegate(int index) {
@@ -147,16 +181,21 @@ internal sealed partial class LinkPicker
             if (index == 0) ProfileList(page, options);
             if (index == 1) RuleList(window, page, draft, options);
             if (index == 2) GeneralPage(window, page, draft, available, options);
+            if (index == 3) AgentsPage(page);
         };
         var profiles = SmallButton("ProfilesTab", T("Профили", "Profiles"), delegate { select(0); });
         var rules = SmallButton("RulesTab", T("Правила", "Rules"), delegate { select(1); });
         var general = SmallButton("GeneralTab", T("Общие", "General"), delegate { select(2); });
-        profiles.Height = rules.Height = general.Height = 38;
+        var agents = SmallButton("AgentsTab", T("Агенты","Agents"), delegate { select(3); });
+        agents.ToolTip=AgentTitle;
+        agents.Margin = new Thickness(6,0,0,0);
+        profiles.Height = rules.Height = general.Height = agents.Height = 38;
         rules.Margin = new Thickness(6,0,6,0);
         rules.ToolTip = T("Удерживайте Shift при открытии ссылки для разового выбора", "Hold Shift when opening a link to choose manually once");
         tabs.Children.Add(profiles);
         tabs.Children.Add(rules);
         tabs.Children.Add(general);
+        tabs.Children.Add(agents);
         select(currentTab);
         window.Content = root;
     }

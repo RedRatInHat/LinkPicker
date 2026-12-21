@@ -19,7 +19,7 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("LinkPicker")]
 [assembly: AssemblyCompany("Red Rat in Hat")]
 [assembly: AssemblyCopyright("Copyright 2026 Red Rat in Hat")]
-[assembly: AssemblyVersion("1.3.1.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
 
 internal sealed partial class LinkPicker : Window
 {
@@ -58,6 +58,19 @@ internal sealed partial class LinkPicker : Window
         if (!Uri.TryCreate(raw, UriKind.Absolute, out result) || string.IsNullOrEmpty(result.Host)) return false;
         try { return result.IdnHost.Length > 0 && result.HostNameType != UriHostNameType.Unknown; }
         catch (UriFormatException) { return false; }
+    }
+
+    internal static bool TryRequest(string[] args, out Uri destination, out string source)
+    {
+        destination = null;
+        source = null;
+        if (args != null && args.Length == 3 && args[0] == "--source")
+        {
+            source = SourceApp.Normalize(args[1]);
+            if (source == null) return false;
+            args = new[] { args[2] };
+        }
+        return TryLink(args, out destination);
     }
 
     private static ImageSource AppIcon(string path)
@@ -114,7 +127,8 @@ internal sealed partial class LinkPicker : Window
         PreviewKeyDown += KeyHandler;
         if (address != null && prefs.NearCursor) PickerPlacement.Attach(this);
         Closed += delegate { if (reset != null) reset.Stop(); };
-        RenderPicker(initial);
+        if (address != null) RenderPicker(initial);
+        else browsers = initial;
     }
 
     private void RenderPicker(List<Browser> initial)
@@ -124,7 +138,6 @@ internal sealed partial class LinkPicker : Window
         if (reset != null) reset.Stop();
         if (scroll.Parent is Panel) ((Panel)scroll.Parent).Children.Remove(scroll);
         var root = Frame();
-        if (address == null) { Setup(root); return; }
         PickerHeading(root);
         AddressBar(root);
         scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
@@ -362,39 +375,70 @@ internal sealed partial class LinkPicker : Window
             Refresh();
             return;
         }
-        if (scope != null)
-        {
-            scope.Target = item.Entry.Id;
-            scope.Private = incognito;
-            var draft = prefs.Draft();
-            draft.SetOrder(draft.Choices(browsers));
-            draft.Put(scope);
-            SaveSettings(draft, this);
-        }
+        if (scope != null) SaveSettings(Remember(item,incognito), this);
         Close();
+    }
+
+    private Preferences Remember(Destination item,bool incognito)
+    {
+        scope.Target = item.Entry.Id;
+        scope.Private = incognito;
+        var draft = prefs.Draft();
+        draft.SetOrder(draft.Choices(browsers));
+        draft.Put(scope);
+        return draft;
     }
 
     [STAThread]
     public static int Main(string[] args)
     {
-        if (args.Length == 0) { new LinkPicker(null, null).ShowDialog(); return 0; }
+        if (args.Length==1 && args[0]=="--agent-status") return AgentLinks.PrintStatus();
+        AgentLinks.WatchRemoval();
+        try { return Start(args); }
+        finally { AgentLinks.FinishRemoval(); }
+    }
+
+    private static int Start(string[] args)
+    {
+        if (args.Length>0 && args[0]=="--mcp") return AgentServer.Run(args);
+        if (args.Length==1 && args[0]=="--uninstall" && Installation.Installed && !Packaged)
+        {
+            var owner=new LinkPicker(null,null);
+            owner.ConfirmRemoval(owner).ShowDialog();
+            return 0;
+        }
+        if (args.Length==1 && (args[0]=="--disconnect-agents" || args[0]=="--cleanup-uninstall"))
+        {
+            try { return AgentLinks.Current.Value.Cleanup(null,args[0]=="--cleanup-uninstall") ? 0 : 1; }
+            catch (Exception) { return 1; }
+        }
+        if (args.Length==0 || (args.Length==1 && args[0]=="--setup"))
+        {
+            new LinkPicker(null,null).RunSettings(args.Length==0);
+            return 0;
+        }
+        bool force=args.Length==3 && args[0]=="--pick";
+        if (force) args[0]="--source";
+        Uri destination;
+        string supplied;
+        bool valid = TryRequest(args, out destination, out supplied);
+        bool showPicker = force || (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+        string source = valid ? SourceApp.Detect(supplied) : null;
         var saved = Preferences.Load(Preferences.FilePath);
         if (saved.Language != null) Strings.Use(saved.Language);
-        Uri destination;
-        if (!TryLink(args, out destination))
+        if (!valid)
         {
             MessageBox.Show(T("Открой ссылку HTTP или HTTPS из приложения.", "Open an HTTP or HTTPS link from an app."), AppTitle, MessageBoxButton.OK, MessageBoxImage.Information);
             return 1;
         }
-        string source = SourceApp.Foreground();
-        bool showPicker = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
         Route rule = showPicker ? null : saved.Match(destination, source);
         var available = Browsers.Find(destination.Scheme);
         bool automatic = rule != null && !rule.Ask;
-        if (automatic && TryOpenRule(args[0], rule, saved.Choices(available))) return 0;
-        var picker = new LinkPicker(args[0], destination, available, null, Preferences.FilePath, source, saved);
+        string raw = destination.OriginalString;
+        if (automatic && TryOpenRule(raw, rule, saved.Choices(available))) return 0;
+        var picker = new LinkPicker(raw, destination, available, null, Preferences.FilePath, source, saved);
         if (automatic) picker.Unavailable(rule);
-        picker.ShowDialog();
+        picker.RunWindow();
         return 0;
     }
 }

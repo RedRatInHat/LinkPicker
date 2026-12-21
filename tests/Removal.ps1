@@ -33,6 +33,10 @@ foreach ($kind in 'Portable','Installed','Preserve','Foreign','Default','BadHash
         $cmd=$testKey.CreateSubKey($relative)
         $cmd.SetValue('', $(if ($kind -eq 'Foreign') { 'different app' } else { '"' + $exe + '" "%1"' }))
         $cmd.Dispose()
+        $uninstallKey='Software\Microsoft\Windows\CurrentVersion\Uninstall\RedRatInHat.LinkPicker'
+        $entry=$testKey.CreateSubKey($uninstallKey)
+        $entry.SetValue('UninstallString',$(if ($portable) {'another install'} else { '"' + $exe + '" --uninstall' }))
+        $entry.Dispose()
         if ($kind -eq 'Default') {
             $choice=$testKey.CreateSubKey('Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice')
             $choice.SetValue('ProgId',$prog)
@@ -70,6 +74,9 @@ foreach ($kind in 'Portable','Installed','Preserve','Foreign','Default','BadHash
         $refuse = $kind -in 'BadHash','Default','Foreign'
         if ($err -and -not $refuse) { throw "Failed for $kind $err" }
         if ($response -ne $(if ($refuse) {'FAILED'} else {'READY'})) { throw "Unexpected result for $kind = $response" }
+        $entry=$testKey.OpenSubKey($uninstallKey)
+        if (($null -ne $entry) -ne $portable) { throw "Unexpected uninstall registration for $kind" }
+        if ($entry) { $entry.Dispose() }
         if ((Test-Path -LiteralPath $exe) -ne $refuse -or (Test-Path -LiteralPath "$dir\LinkPicker\$settings") -ne $refuse -or
             ($null -ne $testKey.OpenSubKey($relative)) -ne $refuse) { throw "Failed checks for $kind" }
         if ($kind -eq 'Preserve') {

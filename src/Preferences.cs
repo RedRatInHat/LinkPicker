@@ -195,11 +195,12 @@ internal sealed class Preferences
         Entries = order.Concat(Entries.Except(order)).ToList();
     }
 
-    internal Route Match(Uri uri, string source = null)
+    internal Route Match(Uri uri, string source)
     {
-        if (uri.UserInfo.Length != 0) return null;
-        string host = Route.Authority(uri);
         source = SourceApp.Normalize(source);
+        // A blank source on a saved rule means any known app. A blank caller always asks.
+        if (source == null || uri.UserInfo.Length != 0) return null;
+        string host = Route.Authority(uri);
         return Routes.Where(r => (r.Source == null || String.Equals(source, r.Source, StringComparison.OrdinalIgnoreCase)) &&
                 r.Matches(host, uri.AbsolutePath))
             .OrderByDescending(r => r.AllLinks ? 0 : r.Path.Length).ThenByDescending(r => r.Exact)
@@ -284,7 +285,12 @@ internal sealed class Preferences
     internal List<Entry> Import(string path)
     {
         if (new FileInfo(path).Length > 8 * 1024 * 1024) throw new InvalidDataException();
-        var data = ParseSettings(File.ReadAllText(path, new UTF8Encoding(false, true)));
+        return ImportJson(File.ReadAllText(path, new UTF8Encoding(false, true)));
+    }
+
+    internal List<Entry> ImportJson(string json)
+    {
+        var data = ParseSettings(json);
         var candidates = data.Entries.ToDictionary(e => e.Id, StringComparer.OrdinalIgnoreCase);
         foreach (var rule in data.Routes.Where(r => !r.Ask))
         {
