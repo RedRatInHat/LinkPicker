@@ -115,6 +115,13 @@ internal sealed class AgentServer
         catch (Exception) { return respond ? Error(id,-32602,"Invalid parameters") : null; }
     }
 
+    // Some Windows clients prefix the pipe with a UTF-8 BOM. Match only
+    // that preamble, retaining strict UTF-8 and BOM-free responses.
+    internal static StreamReader OpenInput(Stream input)
+    {
+        return new StreamReader(input,new UTF8Encoding(true,true),false,4096,true);
+    }
+
     // Consume an oversized message through its newline, never parse its tail as a command.
     private static string Line(TextReader input)
     {
@@ -148,7 +155,7 @@ internal sealed class AgentServer
             if (!active()) return 3;
             var server=new AgentServer(dispatch,active);
             using (var revoked=new EventWaitHandle(false,EventResetMode.ManualReset,token==null?null:EventName(token)))
-            using (var reader=new StreamReader(Console.OpenStandardInput(),AgentJson.Utf8,false,4096,true))
+            using (var reader=OpenInput(Console.OpenStandardInput()))
             using (var writer=new StreamWriter(Console.OpenStandardOutput(),AgentJson.Utf8) { AutoFlush=true,NewLine="\n" })
             {
                 if (!active()) return 3;

@@ -96,28 +96,51 @@ internal static partial class Checks
         var first=clients[0];
         Check(links.Toggle(first,true),"individual reconnect");
         var item=links.Load().Items.Single();
+        const string ping="{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}";
+        foreach (bool bom in new[]{false,true})
+        {
+            byte[] input=new UTF8Encoding(bom).GetPreamble().Concat(AgentJson.Utf8.GetBytes(ping+"\n\uFEFF"+ping+"\n")).ToArray();
+            using (var reader=AgentServer.OpenInput(new MemoryStream(input)))
+            {
+                Check(reader.ReadLine()==ping && reader.ReadLine()=="\uFEFF"+ping,
+                    "only the initial UTF-8 preamble is optional, BOM="+bom);
+            }
+        }
         var clientStart=new ProcessStartInfo(Installation.Exe,"--mcp "+item.Id+" "+item.Token) {
             WorkingDirectory=dir,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true };
         using (var revoke=new EventWaitHandle(false,EventResetMode.ManualReset,AgentServer.EventName(item.Token)))
         using (var child=Process.Start(clientStart))
         {
-            child.StandardInput.WriteLine("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}");
-            var pong=child.StandardOutput.ReadLineAsync();
-            Check(pong.Wait(3500) && pong.Result.Contains("result"),"live server ping");
-            Check(!AgentServer.Connected(item.Token),"ping alone is not a negotiated client");
-            child.StandardInput.WriteLine("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\"}}");
-            var hello=child.StandardOutput.ReadLineAsync();
-            Check(hello.Wait(3500) && hello.Result.Contains("serverInfo") && AgentServer.Connected(item.Token),
-                "managed session marker follows handshake");
-            Check(AgentJson.Read(links.StatusJson()).Get<object[]>("clients").Cast<Map>().Single(x=>x.Get<bool>("connected"))
-                .Get<string>("id")=="test0","diagnostics reports correct active client");
-            var live=setup.SettingsWindow(new Preferences(),list,3);
-            Check(Find<TextBlock>(live,"AgentState_test0").Text==Strings.T("Подключено","Connected"),
-                "active session is visible in settings");
-            live.Close();
-            Check(links.Toggle(first,false) && revoke.WaitOne(200) && !links.Active(first.Id,item.Token),"disconnect revokes running process");
-            Check(child.WaitForExit(3000) && child.ExitCode==0,"revocation closes an idle server even with stdin open");
-            Check(!AgentServer.Connected(item.Token),"session disappears after revocation");
+            try
+            {
+                child.StandardInput.WriteLine(ping);
+                var pong=child.StandardOutput.ReadLineAsync();
+                Check(pong.Wait(3500) && pong.Result.Contains("result"),"live server ping");
+                Check(!AgentServer.Connected(item.Token),"ping alone is not a negotiated client");
+                child.StandardInput.WriteLine("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\"}}");
+                var hello=child.StandardOutput.ReadLineAsync();
+                Check(hello.Wait(3500) && hello.Result.Contains("serverInfo") && AgentServer.Connected(item.Token),
+                    "managed session marker follows handshake");
+                Check(AgentJson.Read(links.StatusJson()).Get<object[]>("clients").Cast<Map>().Single(x=>x.Get<bool>("connected"))
+                    .Get<string>("id")=="test0","diagnostics reports correct active client");
+                var live=setup.SettingsWindow(new Preferences(),list,3);
+                Check(Find<TextBlock>(live,"AgentState_test0").Text==Strings.T("Подключено","Connected"),
+                    "active session is visible in settings");
+                live.Close();
+                Check(links.Toggle(first,false) && revoke.WaitOne(200) && !links.Active(first.Id,item.Token),"disconnect revokes running process");
+                Check(child.WaitForExit(3000) && child.ExitCode==0,"revocation closes an idle server even with stdin open");
+                Check(!AgentServer.Connected(item.Token),"session disappears after revocation");
+            }
+            finally
+            {
+                // Release the child working directory even if a handshake check fails.
+                if (!child.HasExited)
+                {
+                    revoke.Set();
+                    child.StandardInput.Close();
+                    if (!child.WaitForExit(3000)) { child.Kill(); child.WaitForExit(); }
+                }
+            }
         }
         using (var stale=Process.Start(clientStart))
             Check(stale.WaitForExit(3000) && stale.ExitCode==3,"revoked command cannot reconnect");
