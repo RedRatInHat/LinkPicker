@@ -20,11 +20,9 @@ internal static class Icons
     }
     internal static BitmapSource LoadMark(string path)
     {
-        BitmapSource master;
+        BitmapSource frame;
         using (var input = File.OpenRead(path))
-            master = new PngBitmapDecoder(input, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
-        // Center the mark with ~4% vertical clearance, including at 16 px.
-        var frame = new CroppedBitmap(master, new Int32Rect(140, 126, 960, 960));
+            frame = new PngBitmapDecoder(input, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
         // The master has 1/255 alpha specks in the holes. Snap only the two
         // endpoints before premultiplying, keeping antialiased edges intact.
         int stride = frame.PixelWidth * 4;
@@ -35,7 +33,10 @@ internal static class Icons
             if (pixels[i] == 1) pixels[i] = 0;
             if (pixels[i] == 254) pixels[i] = 255;
         }
-        var mark = BitmapSource.Create(frame.PixelWidth, frame.PixelHeight, 96, 96, PixelFormats.Bgra32, null, pixels, stride);
+        // Visible bounds: (29, 21) to (1174, 1224). Pad the full master
+        // to center the artwork with 56 px of clearance above and below.
+        var mark = new WriteableBitmap(1316, 1316, 96, 96, PixelFormats.Bgra32, null);
+        mark.WritePixels(new Int32Rect(56, 35, frame.PixelWidth, frame.PixelHeight), pixels, stride, 0);
         return new FormatConvertedBitmap(mark, PixelFormats.Pbgra32, null, 0);
     }
     [STAThread] public static void Main(string[] args)
