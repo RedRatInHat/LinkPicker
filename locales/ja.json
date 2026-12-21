@@ -1,4 +1,5 @@
 {
+  "Windows may ask you to choose a browser the next time you open a link.": "次にリンクを開くときに、Windows でブラウザーの選択を求められることがあります。",
   "Agents": "エージェント",
   "Agent connections": "エージェントの接続",
   "Via MCP, agents can read links, choose profiles and change LinkPicker settings.": "エージェントは MCP 経由でリンクの読み取り、プロファイルの選択、LinkPicker の設定変更ができます。",

@@ -1,4 +1,5 @@
 {
+  "Windows may ask you to choose a browser the next time you open a link.": "下次開啟連結時，Windows 可能會提示你選擇瀏覽器。",
   "Agents": "代理程式",
   "Agent connections": "連線至代理程式",
   "Via MCP, agents can read links, choose profiles and change LinkPicker settings.": "代理程式可透過 MCP 讀取連結、選擇設定檔及變更 LinkPicker 設定。",

@@ -1,4 +1,5 @@
 {
+  "Windows may ask you to choose a browser the next time you open a link.": "下次打开链接时，Windows 可能会提示你选择浏览器。",
   "Agents": "智能体",
   "Agent connections": "连接智能体",
   "Via MCP, agents can read links, choose profiles and change LinkPicker settings.": "智能体可以通过 MCP 读取链接、选择配置文件和更改 LinkPicker 设置。",

@@ -106,6 +106,32 @@ internal static partial class Checks
         }
     }
 
+    static void RemovalChecks(string temp,string output)
+    {
+        foreach (var state in new[] { LinkDefaults.None, LinkDefaults.Http, LinkDefaults.Https,
+                                      LinkDefaults.Both, LinkDefaults.Unknown, LinkDefaults.Unregistered })
+        {
+            var links=new AgentLinks(Path.Combine(temp,"uninstall-"+state),Installation.Exe,new List<AgentClient>());
+            int redirects=0, removals=0;
+            var host=new LinkPicker(null,null,new List<Browser>(),true) {
+                Connections=links, CheckDefaults=()=>state, LaunchDefaults=()=>redirects++, BeginRemoval=()=>removals++
+            };
+            links.Cleanup(null,false);
+            var dialog=host.ConfirmRemoval(host);
+            Check(dialog.ShowInTaskbar && dialog.WindowStartupLocation==WindowStartupLocation.CenterScreen,
+                "standalone uninstaller is visible from the taskbar");
+            Check((LogicalTreeHelper.FindLogicalNode(dialog,"DefaultRemovalNote")!=null)==((state & LinkDefaults.Both)!=0),
+                "explain browser selection only for active defaults "+state);
+            if (state==LinkDefaults.Both) RenderDialog(dialog,Path.Combine(output,"uninstall-default.png"));
+            Click(dialog,"Cancel");
+            Check(redirects==0 && removals==0 && File.Exists(links.Ledger),"cancel leaves agent state intact "+state);
+            dialog=host.ConfirmRemoval(host);
+            Click(dialog,"Save");
+            Check(redirects==0 && removals==1 && !File.Exists(links.Ledger),"uninstall regardless of link defaults "+state);
+            host.Close();
+        }
+    }
+
     static void SourceChecks()
     {
         string supplied;
@@ -313,6 +339,7 @@ internal static partial class Checks
                 setup.Close();
             }
             DefaultsChecks(temp,output);
+            RemovalChecks(temp,output);
             LanguageChecks(temp,output);
             Tests(temp,output);
             Console.WriteLine("Passed {0} checks",checks);

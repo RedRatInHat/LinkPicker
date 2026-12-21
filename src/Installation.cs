@@ -114,7 +114,7 @@ internal static class Installation
 
     internal static void StartRemoval()
     {
-        if ((!Portable && !Installed) || DefaultHandler || OtherWindows()) throw new InvalidOperationException();
+        if ((!Portable && !Installed) || OtherWindows()) throw new InvalidOperationException();
         var ps = Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe");
         var info = new ProcessStartInfo(ps,"-NoLogo -NoProfile -NonInteractive -Command -") {
             UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, WorkingDirectory = Environment.SystemDirectory,
@@ -190,13 +190,23 @@ internal sealed partial class LinkPicker
         list.Children.Add(remove);
     }
 
+    internal Action BeginRemoval = Installation.StartRemoval;
+
     internal Window ConfirmRemoval(Window owner)
     {
-        var dialog = Dialog(owner,T("Удалить LinkPicker?","Uninstall LinkPicker?"),520,350);
+        var dialog = Dialog(owner,T("Удалить LinkPicker?","Uninstall LinkPicker?"),520,410);
+        if (!owner.IsVisible)
+        {
+            // When launched from Windows' Installed apps this is the only window.
+            dialog.ShowInTaskbar = true;
+            dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
         dialog.Tag=RemovalDialog;
         var root = new DockPanel { Margin = new Thickness(20,16,20,16) };
         DialogHead(dialog,root);
         var status = Note("");
+        status.Name = "RemovalStatus";
+        status.Foreground = accent;
         var body = new StackPanel();
         body.Children.Add(Note(Packaged ?
             T("Откроется список установленных приложений Windows. Найдите LinkPicker и выберите «Удалить».","Windows will open Installed apps. Find LinkPicker and choose Uninstall.") :
@@ -204,23 +214,30 @@ internal sealed partial class LinkPicker
         if (!Packaged) body.Children.Add(Note(Installation.Exe));
         body.Children.Add(Note(T("Подключения к агентам будут отключены. Записи, изменённые вручную, сохранятся.",
             "Agents will be disconnected. Manually edited entries will be kept.")));
-        body.Children.Add(status);
+        if ((CheckDefaults() & LinkDefaults.Both) != 0)
+        {
+            var note = Note(T("После удаления Windows может предложить выбрать браузер при открытии ссылки.",
+                "Windows may ask you to choose a browser the next time you open a link."));
+            note.Name = "DefaultRemovalNote";
+            body.Children.Add(note);
+        }
         root.Children.Add(DialogActions(dialog,RemoveLabel,delegate {
             try
             {
-                if (!Packaged && Installation.DefaultHandler) { status.Text = ChooseDefault; Process.Start(new ProcessStartInfo("ms-settings:defaultapps") {UseShellExecute=true}); return; }
                 if (!Packaged && Installation.OtherWindows(true)) { status.Text = T("Закройте остальные окна LinkPicker и повторите попытку.","Close other LinkPicker windows and try again."); return; }
                 // Windows Settings can be dismissed. Keep the opt-out on cancellation.
-                if (!AgentLinks.Current.Value.Cleanup(null,!Packaged)) { status.Text=AgentError; return; }
+                if (!Links.Cleanup(null,!Packaged)) { status.Text=AgentError; return; }
                 if (Packaged) { Process.Start(new ProcessStartInfo("ms-settings:appsfeatures") { UseShellExecute = true }); dialog.Close(); return; }
                 if (!System.Threading.SpinWait.SpinUntil(()=>!Installation.OtherWindows(),1200)) { status.Text = T("Закройте остальные окна LinkPicker и повторите попытку.","Close other LinkPicker windows and try again."); return; }
-                Installation.StartRemoval();
+                BeginRemoval();
                 dialog.Close();
-                owner.Close();
+                if (owner.IsVisible) owner.Close();
                 if (owner!=this && IsVisible) Close();
             }
             catch (Exception) { status.Text = T("Не удалось начать удаление. Проверьте папку приложения.","Uninstall could not start. Check the app folder."); }
         }));
+        DockPanel.SetDock(status,Dock.Bottom);
+        root.Children.Add(status);
         root.Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         dialog.Content = root;
         return dialog;

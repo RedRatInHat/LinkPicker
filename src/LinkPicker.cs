@@ -19,7 +19,7 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("LinkPicker")]
 [assembly: AssemblyCompany("Red Rat in Hat")]
 [assembly: AssemblyCopyright("Copyright 2026 Red Rat in Hat")]
-[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.4.1.0")]
 
 internal sealed partial class LinkPicker : Window
 {

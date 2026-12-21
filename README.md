@@ -89,7 +89,7 @@ English · Русский · Deutsch · Español (México) · Français · Itali
 
 ## Uninstall
 
-Switch HTTP and HTTPS to another browser first. In the installed desktop or portable app, open **Settings → General → Uninstall app** and confirm. This removes that edition's EXE, settings and registration. It preserves unrelated files, exports and other editions. The older **Unregister.ps1** flow keeps settings. For MSIX the button opens the Windows installed apps list.
+In the installed desktop or portable app, open **Settings → General → Uninstall app** and confirm. This removes that edition's EXE, settings and registration. It preserves unrelated files, exports and other editions. If LinkPicker was your default, Windows may ask you to choose a browser the next time you open a link. The older **Unregister.ps1** flow keeps settings. For MSIX the button opens the Windows installed apps list.
 
 ## Build and test
 

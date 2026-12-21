@@ -1,4 +1,5 @@
 {
+  "Windows may ask you to choose a browser the next time you open a link.": "Przy następnym otwarciu linku system Windows może poprosić o wybranie przeglądarki.",
   "Agents": "Agenci",
   "Agent connections": "Połączenia z agentami",
   "Via MCP, agents can read links, choose profiles and change LinkPicker settings.": "Przez MCP agenci mogą odczytywać linki, wybierać profile i zmieniać ustawienia LinkPicker.",

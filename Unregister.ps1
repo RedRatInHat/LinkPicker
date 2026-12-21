@@ -5,13 +5,12 @@ $app = Join-Path $install 'LinkPicker.exe'
 $prog = 'LinkPicker.WebLink'
 $cap = 'Software\LinkPicker\Capabilities'
 $user = [Microsoft.Win32.Registry]::CurrentUser
-foreach ($scheme in @('http','https')) {
-    $choice = "HKEY_CURRENT_USER\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\$scheme\UserChoice"
-    if ([Microsoft.Win32.Registry]::GetValue($choice, 'ProgId', '') -eq $prog) { throw "Choose a different default for $scheme in Windows Settings first." }
-}
 $cmd = [Microsoft.Win32.Registry]::GetValue("HKEY_CURRENT_USER\Software\Classes\$prog\shell\open\command",'','')
 if ($cmd -ne ('"' + $app + '" "%1"')) { throw 'Expected LinkPicker registration not found.' }
 if ((Get-Item -LiteralPath $install -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected installation directory.' }
+if (-not ('LinkPickerRegistration' -as [type])) {
+    Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public static class LinkPickerRegistration{[DllImport("shell32.dll")]public static extern void SHChangeNotify(int evt,uint flags,IntPtr item1,IntPtr item2);}'
+}
 $sha=[Security.Cryptography.SHA256]::Create()
 try { $bindingId=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($app.ToUpperInvariant())),0,16).Replace('-','').ToLowerInvariant() }
 finally { $sha.Dispose() }
@@ -36,6 +35,7 @@ try {
 } finally { $registered.Dispose() }
 $user.DeleteSubKeyTree("Software\Classes\$prog", $false)
 $user.DeleteSubKeyTree($cap, $false)
+[LinkPickerRegistration]::SHChangeNotify(0x08000000,0,[IntPtr]::Zero,[IntPtr]::Zero)
 $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'LinkPicker.lnk'
 if (Test-Path -LiteralPath $link -PathType Leaf) {
     $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)

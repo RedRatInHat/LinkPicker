@@ -24,13 +24,6 @@
         try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') -eq $Hash }
         finally { $stream.Dispose(); $sha.Dispose() }
     }
-    function Test-LinkPickerDefault([string]$Program) {
-        foreach ($scheme in 'http','https') {
-            $choice = "HKEY_CURRENT_USER\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\$scheme\UserChoice"
-            if ([Microsoft.Win32.Registry]::GetValue($choice,'ProgId','') -eq $Program) { return $true }
-        }
-        return $false
-    }
     try {
         $parent = Get-Process -Id ([int]$env:LP_REMOVE_PID)
         $app = [IO.Path]::GetFullPath($parent.MainModule.FileName)
@@ -51,12 +44,15 @@
         $class = "Software\Classes\$prog"
         $command = '"' + $app + '" "%1"'
         $owned = [Microsoft.Win32.Registry]::GetValue("HKEY_CURRENT_USER\$class\shell\open\command",'','')
-        if (($owned -and $owned -ne $command) -or (Test-LinkPickerDefault $prog)) { throw 'Check the handler first.' }
+        if ($owned -and $owned -ne $command) { throw 'Unexpected handler command.' }
+        if ($owned -eq $command -and -not ('LinkPickerRegistration' -as [type])) {
+            Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public static class LinkPickerRegistration{[DllImport("shell32.dll")]public static extern void SHChangeNotify(int evt,uint flags,IntPtr item1,IntPtr item2);}'
+        }
         $settings = if ($portable) { 'portable.json','portable-browsers.txt' } else { 'settings.json' }
         foreach ($file in $settings) { Assert-LinkPickerPath (Join-Path $data $file) }
         [Console]::WriteLine('READY')
         if (-not $parent.WaitForExit(20000)) { return }
-        if (-not (Test-LinkPickerFile $app $env:LP_REMOVE_HASH) -or (Test-LinkPickerDefault $prog)) { return }
+        if (-not (Test-LinkPickerFile $app $env:LP_REMOVE_HASH)) { return }
         if ([Microsoft.Win32.Registry]::GetValue("HKEY_CURRENT_USER\$class\shell\open\command",'','') -ne $owned) { return }
         if (Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($app)) -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $app }) { return }
         $user = [Microsoft.Win32.Registry]::CurrentUser
@@ -71,6 +67,8 @@
             }
             $user.DeleteSubKeyTree($class,$false)
             $user.DeleteSubKeyTree($cap,$false)
+            # Leave protocol choices to Windows. Only our handler was unregistered.
+            [LinkPickerRegistration]::SHChangeNotify(0x08000000,0,[IntPtr]::Zero,[IntPtr]::Zero)
         }
         $key = $user.OpenSubKey($scope,$true)
         if ($key) {

@@ -9,14 +9,15 @@ if ($e.Count) { throw 'Invalid removal script.' }
 $source = $source.Replace('$parent.MainModule.FileName','$env:LP_FIXTURE_EXE').Replace("[Environment]::GetFolderPath('LocalApplicationData')",'$env:LP_FIXTURE_LOCAL').Replace("[Environment]::GetFolderPath('Programs')",'$env:LP_FIXTURE_LOCAL')
 $source = $source.Replace('$user = [Microsoft.Win32.Registry]::CurrentUser','$user = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($env:LP_FIXTURE_SUBKEY)')
 $source = $source.Replace('HKEY_CURRENT_USER\','HKEY_CURRENT_USER\$env:LP_FIXTURE_SUBKEY\')
+$source = $source.Replace('[LinkPickerRegistration]::SHChangeNotify(0x08000000,0,[IntPtr]::Zero,[IntPtr]::Zero)','$user.SetValue("ShellNotified",1)')
 $source = $source.Replace('$parent.WaitForExit(20000)','$true').Replace('Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($app))','Get-Process -Name LinkPicker.NoSuchProcess')
 $source = $source.Replace("[void][Windows.MessageBox]::Show(" + '$env:LP_REMOVE_ERROR' + ",'LinkPicker')",'[Console]::WriteLine("FAILED"); [Console]::Error.WriteLine($_.Exception.Message + " at " + $_.InvocationInfo.ScriptLineNumber)')
 if ($source -match 'GetFolderPath|MainModule|WaitForExit|MessageBox|HKEY_CURRENT_USER\\(?!\$env:LP_FIXTURE_SUBKEY)|CurrentUser(?!\.CreateSubKey\(\$env:LP_FIXTURE_SUBKEY\))') { throw 'Unisolated cleanup test' }
 $fixtureRoot = (Resolve-Path -LiteralPath "$root\.artifacts\tests").Path
-foreach ($kind in 'Portable','Installed','Preserve','Foreign','Default','BadHash') {
+foreach ($kind in 'Portable','Installed','Preserve','Foreign','DefaultHttps','DefaultHttp','DefaultBoth','BadHash') {
     $dir = Join-Path $fixtureRoot ("cleanup-" + [Guid]::NewGuid().ToString('N'))
     $sub = 'Software\LinkPicker.Tests.' + [Guid]::NewGuid().ToString('N')
-    $portable = $kind -ne 'Installed'
+    $portable = $kind -notin 'Installed','DefaultHttp','DefaultBoth'
     $target = if ($portable) { 'LinkPicker Portable\LinkPicker.Portable.exe' } else { 'Programs\LinkPicker\LinkPicker.exe' }
     $exe = Join-Path $dir $target
     $folder = Split-Path -Parent $exe
@@ -37,11 +38,23 @@ foreach ($kind in 'Portable','Installed','Preserve','Foreign','Default','BadHash
         $entry=$testKey.CreateSubKey($uninstallKey)
         $entry.SetValue('UninstallString',$(if ($portable) {'another install'} else { '"' + $exe + '" --uninstall' }))
         $entry.Dispose()
-        if ($kind -eq 'Default') {
-            $choice=$testKey.CreateSubKey('Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice')
-            $choice.SetValue('ProgId',$prog)
+        $name = if ($portable) { 'LinkPicker Portable' } else { 'LinkPicker' }
+        $cap = if ($portable) { 'Software\LinkPicker.Portable\Capabilities' } else { 'Software\LinkPicker\Capabilities' }
+        $testKey.CreateSubKey($cap).Dispose()
+        $apps=$testKey.CreateSubKey('Software\RegisteredApplications')
+        $apps.SetValue($name,$cap)
+        $apps.SetValue('Other','Other.Capabilities')
+        $apps.Dispose()
+        $choices='Software\Microsoft\Windows\Shell\Associations\UrlAssociations'
+        $expected=@{}
+        foreach ($scheme in 'http','https') {
+            $choice=$testKey.CreateSubKey("$choices\$scheme\UserChoice")
+            $expected[$scheme]=if ($kind -in "Default$scheme",'DefaultBoth') { $prog } else { 'Other.ProgID' }
+            $choice.SetValue('ProgId',$expected[$scheme])
+            $choice.SetValue('Hash','unchanged')
             $choice.Dispose()
         }
+        if ($kind -eq 'DefaultBoth') { Copy-Item -LiteralPath $exe -Destination "$folder\LinkPicker.previous" }
         $info = [Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe",'-NoLogo -NoProfile -NonInteractive -Command -')
         $info.CreateNoWindow=$true
         $info.UseShellExecute=$false
@@ -71,12 +84,28 @@ foreach ($kind in 'Portable','Installed','Preserve','Foreign','Default','BadHash
         $response = $child.StandardOutput.ReadToEnd().Trim()
         $err = $child.StandardError.ReadToEnd()
         $child.Dispose()
-        $refuse = $kind -in 'BadHash','Default','Foreign'
+        $refuse = $kind -in 'BadHash','Foreign'
         if ($err -and -not $refuse) { throw "Failed for $kind $err" }
         if ($response -ne $(if ($refuse) {'FAILED'} else {'READY'})) { throw "Unexpected result for $kind = $response" }
         $entry=$testKey.OpenSubKey($uninstallKey)
         if (($null -ne $entry) -ne $portable) { throw "Unexpected uninstall registration for $kind" }
         if ($entry) { $entry.Dispose() }
+        foreach ($scheme in 'http','https') {
+            $choice=$testKey.OpenSubKey("$choices\$scheme\UserChoice")
+            try {
+                if ($choice.GetValue('ProgId') -ne $expected[$scheme] -or $choice.GetValue('Hash') -ne 'unchanged') {
+                    throw "Windows choice changed for $kind $scheme"
+                }
+            } finally { $choice.Dispose() }
+        }
+        $apps=$testKey.OpenSubKey('Software\RegisteredApplications')
+        try {
+            if (($apps.GetValue($name) -eq $cap) -ne $refuse -or $apps.GetValue('Other') -ne 'Other.Capabilities' -or
+                ($testKey.GetValue('ShellNotified') -eq 1) -eq $refuse) { throw "Wrong app registration or shell notification for $kind" }
+        } finally { $apps.Dispose() }
+        $capKey=$testKey.OpenSubKey($cap)
+        if ($capKey) { $capKey.Dispose() }
+        if (($null -ne $capKey) -ne $refuse) { throw "Wrong capabilities for $kind" }
         if ((Test-Path -LiteralPath $exe) -ne $refuse -or (Test-Path -LiteralPath "$dir\LinkPicker\$settings") -ne $refuse -or
             ($null -ne $testKey.OpenSubKey($relative)) -ne $refuse) { throw "Failed checks for $kind" }
         if ($kind -eq 'Preserve') {
