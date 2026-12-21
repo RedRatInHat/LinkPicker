@@ -1,4 +1,4 @@
-# LinkPicker
+# <img src="assets/icon-150.png" alt="" width="40" height="40" align="middle"> LinkPicker
 
 **Каждой ссылке**<br>
 **Свой браузер**
