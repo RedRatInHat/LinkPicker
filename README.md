@@ -1,4 +1,9 @@
-# <img src="assets/icon-150.png" alt="" width="40" height="40" align="middle"> LinkPicker
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/linkpicker-wordmark.png">
+    <img src="docs/linkpicker-wordmark-on-dark.png" alt="LinkPicker" width="260">
+  </picture>
+</h1>
 
 **Every link**<br>
 **Its own browser**
