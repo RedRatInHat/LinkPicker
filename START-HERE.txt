@@ -1,4 +1,4 @@
-﻿LinkPicker 1.4.3    /    Windows x64    /    Red Rat in Hat
+﻿LinkPicker 1.4.4    /    Windows x64    /    Red Rat in Hat
 
 1. Extract this folder. Close any open LinkPicker windows.
 2. Open PowerShell in this folder and run .\Register.ps1

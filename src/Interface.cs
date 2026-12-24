@@ -122,10 +122,9 @@ internal sealed partial class LinkPicker
         };
         mark.Name = "Publisher";
         HoverHint(mark);
-        var stamp = new Border { Child = mark, Margin = new Thickness(14,0,0,0), CornerRadius = new CornerRadius(5),
-            Background = dark ? Brushes.Transparent : Paint("#101318", "#101318", SystemColors.WindowBrush) };
-        DockPanel.SetDock(stamp,Dock.Right);
-        head.Children.Add(stamp);
+        mark.Margin = new Thickness(14,0,0,0);
+        DockPanel.SetDock(mark,Dock.Right);
+        head.Children.Add(mark);
         var close = IconButton("CloseWindow", T("Закрыть", "Close"), Cross, window.Close);
         close.ToolTip = T("Закрыть", "Close") + "   ·   Esc";
         AutomationProperties.SetAcceleratorKey(close, "Esc");

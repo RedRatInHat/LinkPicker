@@ -2,44 +2,52 @@
 
 ## Short description
 
-Wählen Sie Browser und Profil für Links aus E-Mails, Chats und anderen Windows-Apps.
+Öffne berufliche und private Links im passenden Browserprofil. Wähle selbst, lege Regeln fest oder lass einen Agenten über MCP entscheiden.
 
 ## Description
 
-Wählen Sie Browser und Profil für Links aus E-Mails, Chats und anderen Windows-Apps.
+Ein Kollege schickt dir einen Projektlink, aber im Browser bist du privat angemeldet. Wähle dein Arbeitsprofil vor dem Öffnen oder speichere es für den Bereich deines Teams auf GitHub. Für den Rest von GitHub kannst du dein privates Profil behalten.
 
-Trennen Sie berufliche und private Links. Entscheiden Sie jedes Mal neu oder speichern Sie Regeln für Websites, Bereiche, Seiten oder Quell-Apps. Testen Sie Regeln, ohne den Link zu öffnen.
+Regeln gelten für eine Website, einen Bereich, eine Seite oder die App, aus der der Link stammt. Für Ausnahmen gibt es „Immer fragen“. In den Einstellungen kannst du prüfen, welche Regel greift, ohne die Seite aufzurufen.
 
-Legen Sie LinkPicker in Windows als Standard für HTTP, HTTPS, .html und .htm fest. Wählen Sie für jeden Link ein Profil oder erstellen Sie Regeln für Websites und Seiten.
+Über den integrierten MCP-Server können Agenten im offenen Auswahlfenster ein Profil wählen, Links direkt öffnen und Regeln bearbeiten. Beim ersten Start über das Startmenü registriert sich LinkPicker in erkannten Installationen von Codex, VS Code, Claude Code, Cursor und OpenCode. Verbundene Agenten können vollständige URLs anfordern. Unter „Einstellungen → Agenten“ verwaltest du den Zugriff.
 
-Suchen Sie nach Profilen, kopieren Sie die vollständige URL oder öffnen Sie mit Alt + Klick ein privates Fenster in unterstützten Browsern. Einstellungen lassen sich importieren und exportieren.
+LinkPicker wendet Regeln lokal an, speichert keinen Linkverlauf und sendet keine Telemetriedaten. Der Quellcode steht unter der Apache-Lizenz 2.0.
 
-LinkPicker läuft lokal, speichert keinen Verlauf und unterstützt 13 Sprachen. Ein installierter Browser ist erforderlich. Apps mit integriertem Browser können Links selbst öffnen.
-
-Red Rat in Hat  ·  Apache 2.0
+Lege LinkPicker in Windows als Standard für HTTP, HTTPS, .html und .htm fest. Bei lokalen HTML-Dateien erscheint die Auswahl immer. Du brauchst einen installierten Browser. Die Profilunterstützung hängt vom Browser ab.
 
 ## Features
 
-- Browser oder Profile suchen
-- Auswahl merken für  ·  Website / Bereich / Seite
-- Immer fragen
-- Link testen
-- Link kopieren  ·  Ctrl+C
-- Privates Fenster   ·   Alt + Klick
-- JSON importieren und exportieren
-- Sprache  ·  13
+- Browser und Profil per Maus oder Zifferntaste 1–9 auswählen
+- Profile suchen, umbenennen, ausblenden und sortieren
+- Regeln für Websites, Bereiche, Seiten und Quell-Apps
+- Ausnahmen mit „Immer fragen“ oder einmalige Auswahl mit der Umschalttaste
+- Regeln testen, ohne die Seite zu öffnen
+- Integrierter MCP-Server für Links, Regeln und das Auswahlfenster
+- Vollständige Adresse mit Strg+C kopieren
+- Privates Fenster mit Alt + Klick in unterstützten Browsern
+- Einstellungen als JSON importieren und exportieren
+- 13 Sprachen sowie helles und dunkles Windows-Design
+
+## Release notes
+
+Im hellen Design hat das Logo von Red Rat in Hat jetzt dunkle Schrift. Der schwarze Hintergrund hinter dem Logo entfällt.
 
 ## Keywords
 
-Browser
-Profile
-Link
-Regeln
-Privat
-Privat
-Arbeit
+Browserauswahl
+Browserprofile
+Links öffnen
+Standardbrowser
+Arbeitsprofil
+Linkregeln
+MCP
 
 ## Screenshot captions
 
-1. Wählen Sie Browser und Profil für Links aus E-Mails, Chats und anderen Windows-Apps.
-2. Wählen Sie bei LinkPicker „Als Standard festlegen“.
+1. Wähle vor dem Öffnen eines Links den Browser und das Profil.
+2. Gib deinen Profilen Namen, ändere die Reihenfolge oder blende einzelne Profile aus.
+3. Öffne Teamprojekte in einem anderen Profil als den Rest von GitHub. Für die Einstellungsseite gilt „Immer fragen“.
+4. Aktiviere oder deaktiviere unter „Agenten“ den MCP-Zugriff für jeden Client einzeln.
+5. Prüfe lokal, welches Profil einen Link aus Slack öffnen würde, ohne die Seite aufzurufen.
+6. Lege LinkPicker in Windows als Standard für HTTP, HTTPS, .html und .htm fest.

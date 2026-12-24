@@ -2,44 +2,52 @@
 
 ## Short description
 
-Escolha o navegador e o perfil para links de e-mail, chat e outros apps do Windows.
+Abra links pessoais e de trabalho em perfis diferentes. Escolha o navegador, crie regras ou deixe um agente escolher pelo MCP integrado.
 
 ## Description
 
-Escolha o navegador e o perfil para links de e-mail, chat e outros apps do Windows.
+Um colega manda o link de um projeto enquanto sua conta pessoal está aberta no navegador. Escolha o perfil de trabalho antes de abrir a página ou salve essa escolha para os projetos da equipe no GitHub. O restante do site pode continuar no perfil pessoal.
 
-Separe seus links de trabalho dos pessoais. Escolha a cada vez ou salve regras por site, seção, página ou aplicativo de origem. Teste as regras sem abrir o link.
+Crie regras por site, seção, página ou aplicativo de origem. Use “Sempre perguntar” para as exceções. Teste um endereço nas configurações para ver qual regra se aplica sem acessar a página.
 
-Defina o LinkPicker como padrão para HTTP, HTTPS, .html e .htm nas configurações do Windows. Escolha um perfil por link ou crie regras para sites e páginas.
+Com o servidor MCP integrado, um agente pode escolher um perfil na janela de seleção já aberta, abrir um link diretamente ou editar uma regra. Na primeira execução pelo menu Iniciar, o LinkPicker se registra nos clientes que detectar entre Codex, VS Code, Claude Code, Cursor e OpenCode. Os agentes conectados podem solicitar URLs completas. Gerencie o acesso em Configurações → Agentes.
 
-Busque perfis, copie a URL completa ou use Alt + clique para abrir uma janela privativa em navegadores compatíveis. Importe e exporte suas configurações.
+O LinkPicker aplica as regras localmente, não guarda o histórico de links e não envia telemetria. O código-fonte está disponível sob a licença Apache 2.0.
 
-O LinkPicker funciona localmente, não salva o histórico de navegação e está disponível em 13 idiomas. Requer um navegador instalado. Apps com navegador integrado podem abrir links por conta própria.
-
-Red Rat in Hat  ·  Apache 2.0
+No Windows, defina o LinkPicker como padrão para HTTP, HTTPS, .html e .htm. Arquivos HTML locais sempre abrem o seletor. É preciso ter um navegador instalado. O suporte a perfis varia conforme o navegador.
 
 ## Features
 
-- Buscar navegadores ou perfis
-- Lembrar escolha para  ·  Site / Seção / Página
-- Sempre perguntar
-- Testar link
-- Copiar link  ·  Ctrl+C
-- Janela privativa   ·   Alt + clique
-- Importar e exportar JSON
-- Idioma  ·  13
+- Escolha do navegador e do perfil com o mouse ou as teclas de 1 a 9
+- Pesquisa, renomeação, organização e ocultação de perfis
+- Regras por site, seção, página e aplicativo de origem
+- Exceções com “Sempre perguntar” e escolha pontual com Shift
+- Teste de regras sem abrir a página
+- MCP integrado para gerenciar links, regras e a janela de seleção
+- Cópia do endereço completo com Ctrl+C
+- Janela privada com Alt + clique nos navegadores compatíveis
+- Importação e exportação das configurações em JSON
+- 13 idiomas e suporte aos temas claro e escuro do Windows
+
+## Release notes
+
+No tema claro, o logotipo da Red Rat in Hat agora usa letras escuras sobre o fundo da janela. Removemos o retângulo preto.
 
 ## Keywords
 
-Navegador
-Perfis
-Link
-Regras
-Privado
-Pessoal
-Trabalho
+seletor de navegador
+perfis de navegador
+abrir links
+navegador padrão
+perfil de trabalho
+regras de links
+MCP
 
 ## Screenshot captions
 
-1. Escolha o navegador e o perfil para links de e-mail, chat e outros apps do Windows.
-2. No LinkPicker, selecione “Definir padrão”.
+1. Escolha o navegador e o perfil antes de abrir um link.
+2. Renomeie os perfis de trabalho e pessoal, mude a ordem ou oculte os que não usa.
+3. Escolha um perfil para o GitHub, outro para os projetos da equipe e uma exceção para a página de configurações.
+4. Na aba Agentes, ative ou desative o acesso via MCP para cada cliente.
+5. Veja qual perfil abriria um link do Slack. O teste é local e não acessa a página.
+6. Defina o LinkPicker como padrão para HTTP, HTTPS, .html e .htm no Windows.

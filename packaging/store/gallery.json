@@ -1,0 +1,106 @@
+{
+  "ru-RU": [
+    ["Каждой ссылке","Свой браузер","Выберите браузер и профиль","до того, как откроется страница."],
+    ["Работа","и личное","Дайте профилям понятные имена.","Перетащите нужные наверх."],
+    ["Ваши ссылки.","Ваши правила.","GitHub — в личном профиле,","проекты команды — в рабочем."],
+    ["Встроенный","MCP","Агент может выбрать профиль","или изменить правило без кликов."],
+    ["Под вашим","контролем","Правила работают на вашем ПК.","Открытый код. Без телеметрии."],
+    ["Одна настройка","в Windows","Назначьте LinkPicker для ссылок","и HTML-файлов в параметрах Windows."]
+  ],
+  "en-US": [
+    ["Every link","its own browser","Choose a browser and profile","before the page loads."],
+    ["Work and","personal profiles","Name each profile and drag","your favorites to the top."],
+    ["Your links.","Your rules.","Use a personal profile for GitHub","and a work profile for team projects."],
+    ["Built-in","MCP","Agents can pick a profile or change","a rule without clicking through menus."],
+    ["You’re in","control","Rules run locally. Open source,","with no telemetry."],
+    ["Set it up once","in Windows","Set LinkPicker as the default","for web links and HTML files."]
+  ],
+  "de-DE": [
+    ["Für jeden Link","der passende Browser","Wähle Browser und Profil,","bevor die Seite lädt."],
+    ["Arbeit und","Privates","Benenne Profile und ziehe deine","Favoriten nach oben."],
+    ["Deine Links.","Deine Regeln.","GitHub im privaten Profil,","Teamprojekte im Arbeitsprofil."],
+    ["Integriertes","MCP","Agenten können Profile wählen","und Regeln direkt ändern."],
+    ["Du hast","die Kontrolle","Lokale Regeln und offener Quellcode.","Keine Telemetrie."],
+    ["Einmal in Windows","einrichten","Lege LinkPicker als Standard für","Weblinks und HTML-Dateien fest."]
+  ],
+  "es-MX": [
+    ["Para cada enlace,","su navegador","Elige el navegador y el perfil","antes de que se abra la página."],
+    ["Trabajo y","vida personal","Ponle nombre a cada perfil y arrastra","tus favoritos al inicio de la lista."],
+    ["Tus enlaces.","Tus reglas.","Abre GitHub con tu perfil personal","y los proyectos del equipo con el laboral."],
+    ["MCP","integrado","Los agentes eligen perfiles y editan","reglas sin interactuar con la pantalla."],
+    ["Tú tienes","el control","Las reglas se aplican en tu equipo.","Código abierto y sin telemetría."],
+    ["Configúralo una vez","en Windows","Usa LinkPicker de forma predeterminada","para enlaces web y archivos HTML."]
+  ],
+  "fr-FR": [
+    ["À chaque lien","son navigateur","Choisissez le navigateur et le profil","avant le chargement de la page."],
+    ["Vie pro","et vie privée","Nommez vos profils et glissez","vos favoris en tête de liste."],
+    ["Vos liens.","Vos règles.","GitHub avec votre profil personnel,","les projets de l’équipe avec le profil pro."],
+    ["MCP","intégré","Les agents choisissent un profil","ou modifient une règle sans clic."],
+    ["Vous gardez","la main","Les règles s’appliquent en local.","Code source ouvert, sans télémétrie."],
+    ["Un seul réglage","dans Windows","Choisissez LinkPicker par défaut pour","les liens web et les fichiers HTML."]
+  ],
+  "it-IT": [
+    ["A ogni link","il suo browser","Scegli il browser e il profilo","prima che la pagina si apra."],
+    ["Lavoro e","vita privata","Dai un nome ai profili e trascina","i preferiti in cima all’elenco."],
+    ["I tuoi link.","Le tue regole.","Usa il profilo personale per GitHub","e quello di lavoro per i progetti del team."],
+    ["MCP","integrato","Gli agenti scelgono il profilo e modificano","le regole senza usare il mouse."],
+    ["Hai tu","il controllo","Regole locali, codice aperto","e nessuna telemetria."],
+    ["Un solo passaggio","in Windows","Imposta LinkPicker come predefinito","per i link web e i file HTML."]
+  ],
+  "ja-JP": [
+    ["リンクごとに","最適なブラウザーを","ページを開く前にブラウザーと","プロファイルを選べます。"],
+    ["仕事用と個人用を","使い分ける","プロファイルに名前を付け、よく使うものを","上にドラッグできます。"],
+    ["リンクごとに","ルールを設定","GitHub は個人用、チームのプロジェクトは","仕事用のプロファイルで開けます。"],
+    ["MCP を","標準搭載","エージェントが画面を操作せずに","プロファイルの選択やルールの編集を行えます。"],
+    ["手元の PC で","ルールを確認","ソースコードを公開しています。","テレメトリは送信しません。"],
+    ["Windows での","初回設定","Web リンクと HTML ファイルの既定の","アプリに LinkPicker を指定します。"]
+  ],
+  "ko-KR": [
+    ["링크마다","맞는 브라우저로","페이지가 열리기 전에 브라우저와","프로필을 선택하세요."],
+    ["업무용과 개인용","프로필 분리","프로필에 이름을 붙이고 자주 쓰는 항목을","맨 위로 끌어 놓으세요."],
+    ["링크별로","규칙 설정","GitHub는 개인 프로필로, 팀 프로젝트는","업무 프로필로 여세요."],
+    ["MCP","기본 지원","에이전트가 화면을 클릭하지 않고도","프로필을 선택하고 규칙을 수정합니다."],
+    ["내 PC에서","규칙 확인","소스 코드를 공개하며","사용 통계를 전송하지 않습니다."],
+    ["Windows에서","한 번만 설정","웹 링크와 HTML 파일을 여는 기본 앱으로","LinkPicker를 지정하세요."]
+  ],
+  "pl-PL": [
+    ["Każdy link","ma swoją przeglądarkę","Wybierz przeglądarkę i profil,","zanim otworzy się strona."],
+    ["Praca i życie","prywatne","Nazwij profile i przeciągnij ulubione","na początek listy."],
+    ["Twoje linki.","Twoje reguły.","GitHub w profilu prywatnym, projekty","zespołu w profilu służbowym."],
+    ["Wbudowany","MCP","Agent może wybrać profil lub zmienić","regułę bez klikania w oknie."],
+    ["Masz","kontrolę","Reguły działają na Twoim komputerze.","Otwarty kod, bez telemetrii."],
+    ["Jedno ustawienie","w Windows","Ustaw LinkPicker jako domyślną aplikację","do linków i plików HTML."]
+  ],
+  "pt-BR": [
+    ["Para cada link,","seu navegador","Escolha o navegador e o perfil","antes de abrir a página."],
+    ["Trabalho e","vida pessoal","Dê nomes aos perfis e arraste","seus favoritos para o topo."],
+    ["Seus links.","Suas regras.","Use o perfil pessoal no GitHub e o de","trabalho nos projetos da equipe."],
+    ["MCP","integrado","Agentes podem escolher um perfil","e editar regras sem clicar na tela."],
+    ["Você tem","o controle","As regras rodam no seu computador.","Código aberto, sem telemetria."],
+    ["Configure uma vez","no Windows","Defina o LinkPicker como padrão","para links da web e arquivos HTML."]
+  ],
+  "tr-TR": [
+    ["Her bağlantıya","kendi tarayıcısı","Sayfa açılmadan önce tarayıcıyı","ve profili seçin."],
+    ["İş ve kişisel","profiller","Profillere ad verin, sık kullandıklarınızı","listenin başına sürükleyin."],
+    ["Bağlantılarınız,","kurallarınız","GitHub’ı kişisel profilinizle, ekip","projelerini iş profilinizle açın."],
+    ["Yerleşik","MCP","Ajanlar ekrana tıklamadan profil","seçebilir ve kuralları düzenleyebilir."],
+    ["Kontrol","sizde","Kurallar cihazınızda çalışır.","Açık kaynaklıdır, telemetri göndermez."],
+    ["Windows’ta","tek ayar","Web bağlantıları ve HTML dosyaları için","LinkPicker’ı varsayılan uygulama yapın."]
+  ],
+  "zh-CN": [
+    ["每个链接都有","合适的浏览器","在页面打开前，先选择浏览器","和要使用的配置文件。"],
+    ["工作与个人","分开管理","给配置文件命名，把常用的","拖到列表顶部。"],
+    ["你的链接，","你的规则","用个人配置文件打开 GitHub，","用工作配置文件打开团队项目。"],
+    ["内置","MCP","智能体可以直接选择配置文件或修改规则，","无需点击界面。"],
+    ["一切由你","掌控","规则在本机运行。源代码公开，","不发送遥测数据。"],
+    ["在 Windows 中","设置一次","将 LinkPicker 设为打开网页链接","和 HTML 文件的默认应用。"]
+  ],
+  "zh-TW": [
+    ["每個連結都有","合適的瀏覽器","在網頁開啟前，先選擇瀏覽器","和要使用的設定檔。"],
+    ["工作與私人","分開管理","為設定檔命名，將常用的設定檔","拖曳到清單頂端。"],
+    ["你的連結，","你的規則","用私人設定檔開啟 GitHub，","用工作設定檔開啟團隊專案。"],
+    ["內建","MCP","代理程式可以直接選擇設定檔或修改規則，","無須點選畫面。"],
+    ["一切由你","掌控","規則在本機執行。原始碼公開，","不傳送遙測資料。"],
+    ["在 Windows 中","設定一次","將 LinkPicker 設為開啟網頁連結","和 HTML 檔案的預設應用程式。"]
+  ]
+}

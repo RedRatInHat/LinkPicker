@@ -83,7 +83,7 @@ foreach ($path in @('README.md') + @($cultures | ForEach-Object { "$_/Listing.md
 }
 $store['store/StoreTile.png'] = "$dist\store\StoreTile.png"
 foreach ($culture in $cultures) {
-    foreach ($file in '01-profiles.png','02-setup.png','picker.png','setup.png') {
+    foreach ($file in '01-picker.png','02-profiles.png','03-rules.png','04-mcp.png','05-privacy.png','06-setup.png','picker.png','setup.png') {
         $store["store/$culture/$file"] = "$dist\store\$culture\$file"
     }
 }

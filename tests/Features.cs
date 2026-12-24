@@ -123,9 +123,24 @@ internal static partial class Checks
             var picker = new LinkPicker(example,new Uri(example), new List<Browser> { chrome },dark);
             Capture(picker,Path.Combine(output,dark ? "dark.png" : "light.png"));
             var mark = Find<Image>(picker,"Publisher");
-            var brand = ((TextBlock)((DockPanel)((Border)mark.Parent).Parent).Children.OfType<TextBlock>().Single());
+            var brand = ((DockPanel)mark.Parent).Children.OfType<TextBlock>().Single();
             if (!SystemParameters.HighContrast)
+            {
                 Check(brand.Inlines.LastInline.Foreground.ToString() == "#FFD90116", "wordmark matches RRH logo red");
+                // Verify the ink on the actual decoded asset. Ignore the shared red strokes.
+                var bitmap = new FormatConvertedBitmap((BitmapSource)mark.Source, PixelFormats.Bgra32, null, 0);
+                byte[] pixels = new byte[bitmap.PixelWidth * bitmap.PixelHeight * 4];
+                bitmap.CopyPixels(pixels, bitmap.PixelWidth * 4, 0);
+                int lightInk = 0, darkInk = 0;
+                for (int i = 0; i < pixels.Length; i += 4)
+                {
+                    if (pixels[i+3] < 200) continue;
+                    if (pixels[i+1] > 190) ++lightInk;
+                    if (pixels[i+2] < 65 && pixels[i+1] < 65) ++darkInk;
+                }
+                Check(dark ? lightInk > 100 && lightInk > darkInk : darkInk > 100 && darkInk > lightInk,
+                    "publisher mark contrasts with window in " + (dark ? "dark" : "light") + " theme");
+            }
             var menu = picker.ScopeMenu();
             Check(menu.Items.Count == 5 && ((MenuItem)menu.Items[0]).IsChecked, "menu includes one-off, host, two sections, page");
             ((MenuItem)menu.Items[2]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));

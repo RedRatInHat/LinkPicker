@@ -41,9 +41,12 @@ internal sealed partial class LinkPicker
         return page;
     }
 
-    private static ImageSource PublisherMark()
+    private ImageSource PublisherMark()
     {
-        using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("RRH.png"))
+        // High contrast can override the app theme with a different window color.
+        var background = ((SolidColorBrush)Background).Color;
+        bool onDark = 299 * background.R + 587 * background.G + 114 * background.B < 128000;
+        using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(onDark ? "RRH.png" : "RRH.Light.png"))
         {
             if (stream == null) return null;
             var image = new BitmapImage();
